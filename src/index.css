@@ -15,6 +15,7 @@ html, body, #root {
 .game-wrapper {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -43,6 +44,8 @@ canvas {
   width: min(100%, 500px);
   height: calc(100vh - 48px);
   max-height: calc(100vh - 48px);
+  height: calc(100dvh - 48px);
+  max-height: calc(100dvh - 48px);
 }
 
 .settings-launch {
@@ -945,3 +948,7 @@ button {
   color: #64748b;
   font-family: monospace;
 }
+
+/* Composer is a separate scrollable development surface, never a player HUD. */
+.wc{height:100dvh;overflow:auto;box-sizing:border-box;padding:clamp(10px,2vw,24px);background:#0d1420;color:#e6eef8;font:14px system-ui,sans-serif;user-select:text;-webkit-user-select:text;}
+.wc *{box-sizing:border-box}.wc h1{font-size:26px;margin:4px 0}.wc h2{font-size:18px;margin:0 0 10px}.wc h3{font-size:14px}.wc p{color:#9eb0c6;font-size:13px;margin:6px 0}.wc a{color:#99d8f5}.wc-kicker{font-size:11px;letter-spacing:.14em;color:#91bdcd}.wc-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}.wc-head>div{flex:1;min-width:210px}.wc-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:9px}.wc label{color:#becce0}.wc button,.wc select,.wc input,.wc textarea{background:#182638;border:1px solid #334960;border-radius:6px;padding:7px;color:#ecf4ff;font:inherit;max-width:100%}.wc button:disabled{opacity:.4;cursor:default}.wc button[aria-pressed=true]{border-color:#8fded8;background:#25434a}.wc button:not(:disabled):hover{background:#263c50}.wc input[type=range],.wc input[type=checkbox]{accent-color:#84d7d6}.wc input[type=color]{width:45px;height:32px;padding:3px}.wc input[type=number]{width:83px}.wc input[type=text]{max-width:180px}.wc-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,350px);gap:14px;align-items:start}.wc-previews{display:grid;gap:12px;min-width:0}.wc-preview{min-width:0;background:#121d2b;border:1px solid #2d4055;border-radius:9px;padding:9px}.wc-preview.selected{border-color:#83d1cd}.wc-preview-title{width:100%;text-align:left}.wc-preview canvas{display:block;width:100%;height:auto;max-width:500px;max-height:70vh;aspect-ratio:5/8;margin:auto;background:#000;object-fit:contain}.wc-hud,.wc-metrics{font:11px ui-monospace,monospace;color:#c2cfde;padding:6px 0;overflow-wrap:anywhere}.wc-inspector{border:1px solid #33485e;border-radius:9px;padding:12px;background:#131e2d;min-width:0}.wc-groups{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.wc-field{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:9px 0;padding-bottom:6px;border-bottom:1px solid #26364b}.wc-field>label{flex:1;min-width:0}.wc-field input[type=range]{width:100%;padding:0;display:block}.wc-field code{font-size:11px}.wc-timeline,.wc-patch{border-top:1px solid #34465b;margin-top:12px;padding-top:5px}.wc-track{height:11px;background:#0b1320;border-radius:4px;overflow:hidden;margin:4px 0 8px}.wc-track i{height:100%;display:block;background:#75bbb9;border-radius:4px}.wc-timeline span{font-size:11px}.wc textarea{display:block;width:100%;resize:vertical;font:12px ui-monospace,monospace;margin:7px 0}.wc pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:11px}.wc footer{margin-top:16px;font-size:12px;color:#92a9bf}@media(max-width:800px){.wc-layout{grid-template-columns:1fr}.wc-preview canvas{max-height:58vh}.wc-toolbar{font-size:12px}.wc-preview{padding:5px}.wc-preview-title{font-size:11px}}

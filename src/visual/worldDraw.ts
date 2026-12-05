@@ -1,3 +1,5 @@
+import type { WorldConfig } from '../composer/WorldConfig';
+import { platformParts, tracePart } from '../engine/PlatformShape';
 import type { CrestStyle, MotifId, RealmSpec } from './realms';
 
 function motif(ctx: CanvasRenderingContext2D, id: MotifId, x: number, y: number, s: number, t: number): void {
@@ -67,28 +69,29 @@ export function drawWorldPlanes(
   t: number,
   w: number,
   h: number,
+  layers?: WorldConfig['layers'],
 ): void {
   ctx.save();
   ctx.lineWidth = 1;
   ctx.strokeStyle = realm.structure;
-  ctx.globalAlpha = 0.16;
-  for (let i = 0; i < 3; i++) {
-    const x = ((i * 240 + ax * 0.02) % (w + 180)) - 20;
-    const y = ((i * 200 + ay * 0.02) % (h + 160)) - 10;
+  ctx.globalAlpha = layers?.far.opacity ?? 0.16;
+  for (let i = 0; i < (layers?.far.enabled===false?0:3); i++) {
+    const x = ((i * 240 + ax * (layers?.far.parallax ?? 0.02)) % (w + 180)) - 20;
+    const y = ((i * 200 + ay * (layers?.far.parallax ?? 0.02)) % (h + 160)) - 10;
     motif(ctx, realm.far[i % 2], x, y, 70 + i * 16, t);
   }
-  ctx.globalAlpha = 0.22;
-  for (let i = 0; i < 6; i++) {
-    const x = ((i * 130 + ax * 0.08) % (w + 40));
-    const y = ((i * 110 + ay * 0.08) % (h + 30));
+  ctx.globalAlpha = layers?.mid.opacity ?? 0.22;
+  for (let i = 0; i < (layers?.mid.enabled===false?0:6); i++) {
+    const x = ((i * 130 + ax * (layers?.mid.parallax ?? 0.08)) % (w + 40));
+    const y = ((i * 110 + ay * (layers?.mid.parallax ?? 0.08)) % (h + 30));
     if (x > w * 0.3 && x < w * 0.7 && y > h * 0.25 && y < h * 0.75) continue;
     motif(ctx, realm.far[0], x, y, 28, t);
   }
-  ctx.globalAlpha = 0.4;
+  ctx.globalAlpha = layers?.near.opacity ?? 0.4;
   ctx.fillStyle = realm.accent;
-  for (let i = 0; i < 14; i++) {
-    const x = ((i * 97 + ax * 0.25) % w);
-    const y = ((i * 71 + ay * 0.25 + t * 0.012) % h);
+  for (let i = 0; i < (layers?.near.enabled===false?0:14); i++) {
+    const x = ((i * 97 + ax * (layers?.near.parallax ?? 0.25)) % w);
+    const y = ((i * 71 + ay * (layers?.near.parallax ?? 0.25) + t * 0.012) % h);
     ctx.beginPath();
     ctx.arc(x, y, 1.2, 0, Math.PI * 2);
     ctx.fill();
@@ -172,26 +175,6 @@ export function crestOffset(x: number, t2: number, crest: CrestStyle): number {
 }
 
 export function tracePlatform(ctx: CanvasRenderingContext2D, x: number, y: number, shape: RealmSpec['platform']): void {
-  const hw = 64;
   ctx.beginPath();
-  if (shape === 'disc') {
-    ctx.ellipse(x, y, hw * 0.72, 28, 0, 0, Math.PI * 2);
-  } else if (shape === 'ring') {
-    ctx.ellipse(x, y, hw * 0.8, 30, 0, 0, Math.PI * 2);
-  } else if (shape === 'hex') {
-    for (let i = 0; i < 6; i++) {
-      const a = -Math.PI / 2 + (i / 6) * Math.PI * 2;
-      const px = x + Math.cos(a) * hw * 0.82;
-      const py = y + Math.sin(a) * 26;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-  } else if (shape === 'narrow') {
-    ctx.roundRect(x - hw * 0.55, y - 18, hw * 1.1, 36, 8);
-  } else if (shape === 'split') {
-    ctx.roundRect(x - hw, y - 16, hw * 0.62, 32, 8);
-  } else {
-    ctx.roundRect(x - hw, y - 22, hw * 2, 40, 10);
-  }
+  for (const part of platformParts(shape)) tracePart(ctx,x,y,part);
 }

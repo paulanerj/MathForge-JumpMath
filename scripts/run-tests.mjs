@@ -22,6 +22,8 @@ const suites = [
   'tests/player_path_suite.ts',
   'tests/torture_suite.ts',
   'tests/settings_interaction_suite.ts',
+  'tests/release_a_runtime_suite.ts',
+  'tests/composer_suite.ts',
   'tests/characterization/safety_test.ts',
   'tests/characterization/campaign_math_tape.ts',
   'tests/characterization/long_run_pruning_test.ts',

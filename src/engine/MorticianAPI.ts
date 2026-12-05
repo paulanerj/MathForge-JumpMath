@@ -34,7 +34,7 @@ export class MorticianAPI {
   config: CatastropheConfig;
   variant = 0;
 
-  constructor(config: CatastropheConfig = DEFAULT_ZYX_CONFIG.catastrophe) {
+  constructor(config: CatastropheConfig = DEFAULT_ZYX_CONFIG.catastrophe,private readonly random:()=>number=()=>Math.random()) {
     this.config = config;
   }
 
@@ -101,10 +101,10 @@ export class MorticianAPI {
            for (let i = 0; i < 48; i++) {
              engine.particles.push({
                x: g.x, y: g.y - 50,
-               vx: (Math.random()-0.5)*600, vy: (Math.random()-0.5)*600,
+               vx: (this.random()-0.5)*600, vy: (this.random()-0.5)*600,
                life: 1.6,
-               sz: 3 + Math.random()*5,
-               color: ['#ffffff','#cc88ff','#00d2ff'][Math.floor(Math.random()*3)]
+               sz: 3 + this.random()*5,
+               color: ['#ffffff','#cc88ff','#00d2ff'][Math.floor(this.random()*3)]
              });
            }
         }
@@ -132,7 +132,7 @@ export class MorticianAPI {
       engine.lastThermal = forced;
       return forced;
     }
-    let next = Math.floor(Math.random() * THERMAL_VARIANTS.length);
+    let next = Math.floor(this.random() * THERMAL_VARIANTS.length);
     if (next === engine.lastThermal) next = (next + 1) % THERMAL_VARIANTS.length;
     engine.lastThermal = next;
     return next;
@@ -167,8 +167,8 @@ export class MorticianAPI {
       g.sx = Math.max(0.2, 1 - p * 0.5);
       g.sy = g.sx;
     } else if (v === 6) {
-      g.x += (Math.random() - 0.5) * 8 * p;
-      g.rot = (Math.random() - 0.5) * 0.4;
+      g.x += (this.random() - 0.5) * 8 * p;
+      g.rot = (this.random() - 0.5) * 0.4;
     } else if (v === 7) {
       g.sy = Math.max(0.08, 1 - p * 0.92);
       g.sx = 1 + p * 0.6;
@@ -188,13 +188,13 @@ export class MorticianAPI {
     engine.fireImpact(4, 1.2, 8, 28);
     for (let i = 0; i < 36; i++) {
       const angle = (i / 36) * Math.PI * 2;
-      const speed = 80 + Math.random() * 220;
+      const speed = 80 + this.random() * 220;
       engine.particles.push({
         x, y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed * 0.65 + 40,
         life: 1.1,
-        sz: 2 + Math.random() * 3,
+        sz: 2 + this.random() * 3,
         color: colors[i % colors.length],
       });
     }

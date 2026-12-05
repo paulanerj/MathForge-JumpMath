@@ -1,6 +1,7 @@
 import { GameEngine } from './GameEngine';
 
 export class PersonaController {
+    constructor(private readonly random:()=>number=()=>Math.random()) {}
     activeBark: { text: string; duration: number; elapsed: number } | null = null;
     overrideMood: { mood: string; duration: number; elapsed: number } | null = null;
     
@@ -47,7 +48,7 @@ export class PersonaController {
         // Near miss detection (e.g., jumped with less than 2 seconds left)
         if (timeLeft < 2.0 && timeLeft > 0) {
             const barks = ["Phew!", "That was close!", "Yikes!", "Too hot!"];
-            this.triggerBark(barks[Math.floor(Math.random() * barks.length)], 1.5, 'shocked');
+            this.triggerBark(barks[Math.floor(this.random() * barks.length)], 1.5, 'shocked');
         }
     }
 
@@ -56,13 +57,13 @@ export class PersonaController {
         
         if (combo % 5 === 0 && combo > 0) {
             const barks = ["Unstoppable!", `${combo} IN A ROW!`, "Math genius!", "I am speed!"];
-            this.triggerBark(barks[Math.floor(Math.random() * barks.length)], 2.0, 'thrilled');
+            this.triggerBark(barks[Math.floor(this.random() * barks.length)], 2.0, 'thrilled');
         } else if (combo === 3) {
             this.triggerBark("Heating up!", 1.5, 'thrilled');
-        } else if (isPerfect && Math.random() < 0.2) {
+        } else if (isPerfect && this.random() < 0.2) {
             // Randomly bark on a perfect fast jump
             const barks = ["Nice!", "Got it!", "Easy!", "Next!"];
-            this.triggerBark(barks[Math.floor(Math.random() * barks.length)], 1.0, 'content');
+            this.triggerBark(barks[Math.floor(this.random() * barks.length)], 1.0, 'content');
         }
     }
 
@@ -74,7 +75,7 @@ export class PersonaController {
             "My jelly is boiling...",
             "Tick tock..."
         ];
-        this.triggerBark(barks[Math.floor(Math.random() * barks.length)], 2.5, 'bored');
+        this.triggerBark(barks[Math.floor(this.random() * barks.length)], 2.5, 'bored');
     }
 
     reset() {

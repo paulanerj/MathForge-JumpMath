@@ -1,0 +1,341 @@
+{
+  "schema": "jumpmath-world/v1",
+  "fields": [
+    {
+      "path": "name",
+      "label": "World name",
+      "kind": "text"
+    },
+    {
+      "path": "sky.top",
+      "label": "Sky center",
+      "kind": "color"
+    },
+    {
+      "path": "sky.mid",
+      "label": "Sky middle",
+      "kind": "color"
+    },
+    {
+      "path": "sky.base",
+      "label": "Sky edge",
+      "kind": "color"
+    },
+    {
+      "path": "material.structure",
+      "label": "Platform outline",
+      "kind": "color"
+    },
+    {
+      "path": "material.accent",
+      "label": "Atmospheric accent",
+      "kind": "color"
+    },
+    {
+      "path": "material.labelColor",
+      "label": "Numeral color",
+      "kind": "color"
+    },
+    {
+      "path": "material.labelSize",
+      "label": "Numeral size",
+      "kind": "number",
+      "min": 22,
+      "max": 36,
+      "step": 1
+    },
+    {
+      "path": "material.fillOpacity",
+      "label": "Material opacity",
+      "kind": "number",
+      "min": 0.05,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "path": "material.asset",
+      "label": "Platform material",
+      "kind": "enum",
+      "options": [
+        "original",
+        "porcelain",
+        "crystal",
+        "metal"
+      ]
+    },
+    {
+      "path": "layers.far.enabled",
+      "label": "far: visible",
+      "kind": "boolean"
+    },
+    {
+      "path": "layers.far.parallax",
+      "label": "far: parallax",
+      "kind": "number",
+      "min": 0,
+      "max": 2,
+      "step": 0.01
+    },
+    {
+      "path": "layers.far.opacity",
+      "label": "far: opacity",
+      "kind": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "path": "layers.mid.enabled",
+      "label": "mid: visible",
+      "kind": "boolean"
+    },
+    {
+      "path": "layers.mid.parallax",
+      "label": "mid: parallax",
+      "kind": "number",
+      "min": 0,
+      "max": 2,
+      "step": 0.01
+    },
+    {
+      "path": "layers.mid.opacity",
+      "label": "mid: opacity",
+      "kind": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "path": "layers.near.enabled",
+      "label": "near: visible",
+      "kind": "boolean"
+    },
+    {
+      "path": "layers.near.parallax",
+      "label": "near: parallax",
+      "kind": "number",
+      "min": 0,
+      "max": 2,
+      "step": 0.01
+    },
+    {
+      "path": "layers.near.opacity",
+      "label": "near: opacity",
+      "kind": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "path": "layers.nebula.enabled",
+      "label": "nebula: visible",
+      "kind": "boolean"
+    },
+    {
+      "path": "layers.nebula.parallax",
+      "label": "nebula: parallax",
+      "kind": "number",
+      "min": 0,
+      "max": 2,
+      "step": 0.01
+    },
+    {
+      "path": "layers.nebula.opacity",
+      "label": "nebula: opacity",
+      "kind": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "path": "layers.stars.enabled",
+      "label": "stars: visible",
+      "kind": "boolean"
+    },
+    {
+      "path": "layers.stars.parallax",
+      "label": "stars: parallax",
+      "kind": "number",
+      "min": 0,
+      "max": 2,
+      "step": 0.01
+    },
+    {
+      "path": "layers.stars.opacity",
+      "label": "stars: opacity",
+      "kind": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "path": "layers.foreground.enabled",
+      "label": "foreground: visible",
+      "kind": "boolean"
+    },
+    {
+      "path": "layers.foreground.parallax",
+      "label": "foreground: parallax",
+      "kind": "number",
+      "min": 0,
+      "max": 2,
+      "step": 0.01
+    },
+    {
+      "path": "layers.foreground.opacity",
+      "label": "foreground: opacity",
+      "kind": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "path": "reaction.dissolve",
+      "label": "Dissolve solved row",
+      "kind": "boolean"
+    },
+    {
+      "path": "reaction.dissolveDelayMs",
+      "label": "Dissolve delay",
+      "kind": "number",
+      "min": 0,
+      "max": 1000,
+      "step": 10
+    },
+    {
+      "path": "reaction.dissolveDurationMs",
+      "label": "Dissolve duration",
+      "kind": "number",
+      "min": 0,
+      "max": 1500,
+      "step": 10
+    },
+    {
+      "path": "reaction.activation",
+      "label": "Activate solved path",
+      "kind": "boolean"
+    },
+    {
+      "path": "reaction.activationDelayMs",
+      "label": "Activation delay",
+      "kind": "number",
+      "min": 0,
+      "max": 1000,
+      "step": 10
+    },
+    {
+      "path": "reaction.activationDurationMs",
+      "label": "Activation ramp",
+      "kind": "number",
+      "min": 0,
+      "max": 1500,
+      "step": 10
+    },
+    {
+      "path": "reaction.glow",
+      "label": "Activation glow",
+      "kind": "number",
+      "min": 0,
+      "max": 32,
+      "step": 1
+    },
+    {
+      "path": "reaction.path",
+      "label": "Connect activated platforms",
+      "kind": "boolean"
+    },
+    {
+      "path": "reaction.pathWidth",
+      "label": "Path width",
+      "kind": "number",
+      "min": 1,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "path": "reaction.energyColor",
+      "label": "Energy color",
+      "kind": "color"
+    },
+    {
+      "path": "plasma.opaque",
+      "label": "Opaque Plasma body",
+      "kind": "boolean"
+    },
+    {
+      "path": "plasma.bodyColor",
+      "label": "Plasma depth color",
+      "kind": "color"
+    },
+    {
+      "path": "character.asset",
+      "label": "Character rig",
+      "kind": "enum",
+      "options": [
+        "original",
+        "articulated"
+      ]
+    },
+    {
+      "path": "character.color",
+      "label": "Character material",
+      "kind": "color"
+    },
+    {
+      "path": "character.motion",
+      "label": "Joint motion",
+      "kind": "number",
+      "min": 0,
+      "max": 1.5,
+      "step": 0.01
+    },
+    {
+      "path": "character.landingDurationMs",
+      "label": "Landing settle",
+      "kind": "number",
+      "min": 100,
+      "max": 1000,
+      "step": 10
+    },
+    {
+      "path": "hud.ambientScale",
+      "label": "Ambient numeral scale",
+      "kind": "number",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.01
+    },
+    {
+      "path": "hud.ambientOpacity",
+      "label": "Ambient numeral opacity",
+      "kind": "number",
+      "min": 0.05,
+      "max": 0.5,
+      "step": 0.01
+    },
+    {
+      "path": "hud.ambientOffset",
+      "label": "Ambient numeral offset",
+      "kind": "number",
+      "min": -100,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "path": "hud.goalScale",
+      "label": "Objective size",
+      "kind": "number",
+      "min": 0.4,
+      "max": 1.2,
+      "step": 0.01
+    },
+    {
+      "path": "hud.goalOffset",
+      "label": "Objective offset",
+      "kind": "number",
+      "min": 24,
+      "max": 100,
+      "step": 1
+    }
+  ]
+}

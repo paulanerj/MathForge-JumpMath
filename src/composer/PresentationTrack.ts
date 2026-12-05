@@ -1,0 +1,15 @@
+import type { Platform } from '../types';
+import type { WorldConfig } from './WorldConfig';
+/** A bounded presentation ledger of confirmed landings. It never influences math or collisions. */
+export class PresentationTrack {
+  timeMs=0;private landed=new Map<number,{id:string;x:number;y:number;at:number}>();
+  advance(dt:number){if(Number.isFinite(dt)&&dt>0)this.timeMs+=dt*1000;}
+  reset(){this.timeMs=0;this.landed.clear();}
+  commit(p:Platform){this.landed.set(p.rowIdx,{id:p.id,x:p.x,y:p.y,at:this.timeMs});while(this.landed.size>64)this.landed.delete(this.landed.keys().next().value!);}
+  age(row:number){const event=this.landed.get(row);return event?Math.max(0,this.timeMs-event.at):null;}
+  labelAlpha(row:number,config:WorldConfig){const age=this.age(row);return !config.reaction.dissolve||age===null?1:1-ramp(age,config.reaction.dissolveDelayMs,config.reaction.dissolveDurationMs);}
+  activation(p:Platform,config:WorldConfig){const event=this.landed.get(p.rowIdx);return config.reaction.activation&&event?.id===p.id?ramp(this.timeMs-event.at,config.reaction.activationDelayMs,config.reaction.activationDurationMs):0;}
+  path(){return [...this.landed.values()];}
+  get latestAge(){const last=[...this.landed.values()].at(-1);return last?this.timeMs-last.at:null;}
+}
+function ramp(age:number,delay:number,duration:number){if(age<delay)return 0;return duration===0?1:Math.min(1,(age-delay)/duration);}

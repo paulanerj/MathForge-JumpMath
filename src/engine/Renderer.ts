@@ -1,7 +1,11 @@
+import { validateWorld, type WorldConfig } from '../composer/WorldConfig';
+import { drawArticulated } from '../composer/CharacterRig';
+import { SeedableMathRng } from '../math/MathRng';
 import { GameEngine } from './GameEngine';
 import { ZyxConfig, DEFAULT_ZYX_CONFIG, getVisualCalibration } from '../config';
 import { realmForLevel, type RealmSpec } from '../visual/realms';
 import { drawSignature, drawWorldPlanes, tracePlatform } from '../visual/worldDraw';
+import { PLATFORM_HALF_WIDTH, PLATFORM_LABEL_BACKING, PLATFORM_OUTLINE_WIDTH, PLATFORM_RING_CENTER } from './PlatformShape';
 import { derivePlasmaPresentation, PLASMA_PRESENTATION, PlasmaPresentation } from './plasmaPresentation';
 
 const ZYX = (() => {
@@ -244,7 +248,7 @@ const ZYX = (() => {
   return { draw };
 })();
 
-function drawPlatform(ctx: CanvasRenderingContext2D, p: any, t: number, isMorticianMode: boolean, targetPlatform: any, world: RealmSpec) {
+function drawPlatform(ctx: CanvasRenderingContext2D, p: any, t: number, isMorticianMode: boolean, targetPlatform: any, world: RealmSpec, skin?:WorldConfig, labelAlpha=1, activation=0) {
   if (p.shattered && p.shards) {
     p.shards.forEach((sh: any) => {
       ctx.save();
@@ -264,48 +268,44 @@ function drawPlatform(ctx: CanvasRenderingContext2D, p: any, t: number, isMortic
     return;
   }
 
-  const hw = 64;
+  const hw = PLATFORM_HALF_WIDTH;
   const pulse = Math.sin(t * 0.0008 + (p.rowIdx || 0)) * 0.5 + 0.5;
   const isImpact = p.impactTimer !== undefined && p.impactTimer > 0;
   const structure = world.structure;
   const surfaceColor = isImpact ? '#fff' : 'rgba(6, 10, 18, 0.72)';
   const borderColor = isImpact ? '#fff' : structure;
 
-  ctx.fillStyle = isImpact ? 'rgba(255,255,255,0.35)' : `${structure}22`;
+  ctx.fillStyle = isImpact ? 'rgba(255,255,255,0.35)' : skin ? `${structure}${Math.round(skin.material.fillOpacity*255).toString(16).padStart(2,'0')}` : `${structure}22`;
+  if(skin && skin.material.asset!=='original' && !isImpact){const g=ctx.createLinearGradient(0,p.y-30,0,p.y+30);const alpha=Math.round(skin.material.fillOpacity*255).toString(16).padStart(2,'0');g.addColorStop(0,`${skin.material.asset==='metal'?skin.material.accent:structure}${alpha}`);g.addColorStop(.18,`${structure}${alpha}`);g.addColorStop(.65,`${skin.material.asset==='porcelain'?'#33495c':'#16243a'}${alpha}`);g.addColorStop(1,`#0b1524${alpha}`);ctx.fillStyle=g;}
   tracePlatform(ctx, p.x, p.y, world.platform);
   ctx.fill();
-  if (world.platform === 'split') {
-    ctx.beginPath();
-    ctx.roundRect(p.x + hw * 0.38, p.y - 16, hw * 0.62, 32, 8);
-    ctx.fill();
-  }
   if (world.platform === 'ring') {
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y, hw * 0.42, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y, PLATFORM_RING_CENTER.rx, PLATFORM_RING_CENTER.ry, 0, 0, Math.PI * 2);
     ctx.fillStyle = surfaceColor;
     ctx.fill();
   }
 
   ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = PLATFORM_OUTLINE_WIDTH;
   ctx.globalAlpha = isImpact ? 1 : 0.45 + pulse * 0.4;
   tracePlatform(ctx, p.x, p.y, world.platform);
   ctx.stroke();
-  if (world.platform === 'split') {
-    ctx.beginPath();
-    ctx.roundRect(p.x + hw * 0.38, p.y - 16, hw * 0.62, 32, 8);
-    ctx.stroke();
-  }
   ctx.globalAlpha = 1;
 
+  if(skin && activation>0){ctx.save();ctx.globalAlpha=activation;ctx.strokeStyle=skin.reaction.energyColor;ctx.shadowColor=skin.reaction.energyColor;ctx.shadowBlur=skin.reaction.glow;ctx.lineWidth=3;tracePlatform(ctx,p.x,p.y,world.platform);ctx.stroke();ctx.restore();}
+  if(labelAlpha<=0)return;
+  ctx.save();ctx.globalAlpha=labelAlpha;
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(p.x - 30, p.y - 16, 60, 32);
-  ctx.fillStyle = isImpact ? '#000' : '#f4f7ff';
-  ctx.font = "bold 33px 'Orbitron',sans-serif";
+  const backing = PLATFORM_LABEL_BACKING;
+  if (backing.kind === 'rect') ctx.fillRect(p.x + backing.x, p.y + backing.y, backing.width, backing.height);
+  ctx.fillStyle = isImpact ? '#000' : skin?.material.labelColor ?? '#f4f7ff';
+  ctx.font = `bold ${skin?.material.labelSize ?? 33}px 'Orbitron',sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(p.val.toString(), p.x, p.y, hw * 1.4);
   ctx.textBaseline = 'alphabetic';
+  ctx.restore();
 }
 
 export interface PlasmaFogPass {
@@ -347,42 +347,42 @@ class CelestialBackground {
   lastCamX: number | null = null;
   lastCamY: number | null = null;
 
-  init() {
+  init(random:()=>number = Math.random) {
     // Layer 2: Midground Stars and Nebulae
     const P_COLORS = ['#fff', '#aaddff', '#ffaadd', '#aaffdd', '#ddaaff'];
     this.starsLayer = Array.from({ length: 150 }, () => ({
-      x: Math.random() * 2000 - 500,
-      y: Math.random() * 800 * 5, 
-      sz: Math.random() * 2.5 + 0.3,
-      b: Math.random() * 0.8 + 0.2, 
-      ph: Math.random() * Math.PI * 2, 
-      c: P_COLORS[Math.floor(Math.random() * P_COLORS.length)],
+      x: random() * 2000 - 500,
+      y: random() * 800 * 5, 
+      sz: random() * 2.5 + 0.3,
+      b: random() * 0.8 + 0.2, 
+      ph: random() * Math.PI * 2, 
+      c: P_COLORS[Math.floor(random() * P_COLORS.length)],
     }));
 
     this.nebulaGas = Array.from({ length: 8 }, () => ({
-      x: Math.random() * 2000 - 500,
-      y: Math.random() * 800 * 5,
-      r: Math.random() * 300 + 200,
-      color: `hsla(${Math.floor(Math.random() * 60) + 240}, 60%, 40%, 0.15)`
+      x: random() * 2000 - 500,
+      y: random() * 800 * 5,
+      r: random() * 300 + 200,
+      color: `hsla(${Math.floor(random() * 60) + 240}, 60%, 40%, 0.15)`
     }));
 
     // Layer 3: Foreground Energy Debris
     this.foregroundDebris = Array.from({ length: 12 }, () => ({
-      x: Math.random() * 800 - 200,
-      y: Math.random() * 1600 - 400,
-      vx: (Math.random() - 0.5) * 20, 
-      sz: Math.random() * 120 + 40,
-      rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.005,
+      x: random() * 800 - 200,
+      y: random() * 1600 - 400,
+      vx: (random() - 0.5) * 20, 
+      sz: random() * 120 + 40,
+      rot: random() * Math.PI * 2,
+      vrot: (random() - 0.5) * 0.005,
       pts: Array.from({length: 6}, (_, i) => {
-        const a = (i / 6) * Math.PI * 2 + (Math.random() * 0.2 - 0.1);
-        const r = 1.0 - Math.random() * 0.3;
+        const a = (i / 6) * Math.PI * 2 + (random() * 0.2 - 0.1);
+        const r = 1.0 - random() * 0.3;
         return { a, r };
       })
     }));
   }
 
-  draw(ctx: CanvasRenderingContext2D, width: number, height: number, camX: number, camY: number, t: number, theme: any, inFlow: boolean, kilonovaDist: number = 1000, flowSpeedMult: number = 1.8) {
+  draw(ctx: CanvasRenderingContext2D, width: number, height: number, camX: number, camY: number, t: number, theme: any, inFlow: boolean, kilonovaDist: number = 1000, flowSpeedMult: number = 1.8, skin?:WorldConfig) {
     if (this.lastCamX === null) {
       this.lastCamX = camX;
       this.lastCamY = camY;
@@ -402,19 +402,21 @@ class CelestialBackground {
     bgGrad.addColorStop(0.5, theme?.skyColors?.mid || '#040412'); 
     bgGrad.addColorStop(1, theme?.skyColors?.base || '#010108');
     ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, width, height);
-    const world = realmForLevel(theme);
-    drawWorldPlanes(ctx, world, this.accumX, this.accumY, t, width, height);
+    const base = realmForLevel(theme);
+    const world=skin?{...base,structure:skin.material.structure,accent:skin.material.accent}:base;
+    drawWorldPlanes(ctx, world, this.accumX, this.accumY, t, width, height, skin?.layers);
 
     // The plasma wall is not painted here. derivePlasmaPresentation owns it. 
 
     // Layer 2: Medium Nebulae/Gas (0.05x)
-    ctx.globalAlpha = 1;
-    this.nebulaGas.forEach(n => {
-      let ny = (n.y + this.accumY * 0.05) % (800 * 5);
+    ctx.globalAlpha = skin?.layers.nebula.opacity ?? 1;
+    (skin?.layers.nebula.enabled===false?[]:this.nebulaGas).forEach(n => {
+      let ny = (n.y + this.accumY * (skin?.layers.nebula.parallax ?? .05)) % (800 * 5);
       if (ny < -n.r) ny += 800 * 5;
-      let nx = (n.x + this.accumX * 0.05) % 2000;
+      let nx = (n.x + this.accumX * (skin?.layers.nebula.parallax ?? .05)) % 2000;
       if (nx < -n.r) nx += 2000;
 
+      if(nx+n.r<0 || nx-n.r>width || ny+n.r<0 || ny-n.r>height)return;
       const ngrad = ctx.createRadialGradient(nx, ny, 0, nx, ny, n.r);
       ngrad.addColorStop(0, n.color);
       ngrad.addColorStop(1, 'transparent');
@@ -423,15 +425,15 @@ class CelestialBackground {
     });
 
     // Layer 2: Starfield (0.05x)
-    this.starsLayer.forEach(star => {
-      let sy = (star.y + this.accumY * 0.05) % (800 * 5); 
+    (skin?.layers.stars.enabled===false?[]:this.starsLayer).forEach(star => {
+      let sy = (star.y + this.accumY * (skin?.layers.stars.parallax ?? .05)) % (800 * 5); 
       if (sy < 0) sy += 800 * 5; 
-      let sx = (star.x + this.accumX * 0.05) % 2000;
+      let sx = (star.x + this.accumX * (skin?.layers.stars.parallax ?? .05)) % 2000;
       if (sx < 0) sx += 2000;
       if (sy > height || sx > width || sx < 0) return;
       
       const tw = 0.3 + Math.sin(t * 0.003 + star.ph) * 0.35 * (inFlow ? 0.3 : 1.0); 
-      ctx.globalAlpha = star.b * tw; 
+      ctx.globalAlpha = Math.max(0,star.b * tw) * (skin?.layers.stars.opacity ?? 1); 
       ctx.fillStyle = star.c;
       const baseStretchX = star.sz * (inFlow ? 2.5 : 0.6);
       const stretchY = star.sz * 0.6;
@@ -440,18 +442,20 @@ class CelestialBackground {
     ctx.globalAlpha = 1;
   }
   
-  drawForegroundDebris(ctx: CanvasRenderingContext2D, width: number, height: number, t: number) {
+  drawForegroundDebris(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, skin?:WorldConfig) {
+      if(skin?.layers.foreground.enabled===false)return;
       // Layer 3: Foreground Energy Debris (1.5x)
       ctx.fillStyle = 'rgba(10, 15, 30, 0.4)';
       ctx.strokeStyle = 'rgba(0, 210, 255, 0.08)';
       ctx.lineWidth = 2;
       
       this.foregroundDebris.forEach(deb => {
-          deb.x += deb.vx * (t * 0.0001);
-          deb.rot += deb.vrot * Math.min(t * 0.01, 10);
+          // Absolute phase avoids accumulating motion once per rendered frame.
+          const dxMotion=deb.vx*t*.0001;
+          const rotation=deb.rot+deb.vrot*t*.01;
           
-          let dx = (deb.x + this.accumX * 1.5) % 1500;
-          let dy = (deb.y + this.accumY * 1.5) % 2500;
+          let dx = (deb.x + dxMotion + this.accumX * (skin?.layers.foreground.parallax ?? 1.5)) % 1500;
+          let dy = (deb.y + this.accumY * (skin?.layers.foreground.parallax ?? 1.5)) % 2500;
           
           if (dx < -300) dx += 1500;
           if (dy < -400) dy += 2500;
@@ -460,9 +464,9 @@ class CelestialBackground {
           if (dx > width * 0.22 && dx < width * 0.78 && dy > height * 0.2 && dy < height * 0.8) return;
 
           ctx.save();
-          ctx.globalAlpha = 0.22;
+          ctx.globalAlpha = skin?.layers.foreground.opacity ?? 0.22;
           ctx.translate(dx, dy);
-          ctx.rotate(deb.rot);
+          ctx.rotate(rotation);
           ctx.beginPath();
           
           deb.pts.forEach((pt: any, i: number) => {
@@ -486,6 +490,11 @@ export class Renderer {
   background: CelestialBackground;
   config: ZyxConfig;
   lastPlasma: PlasmaPresentationFrame | null = null;
+  private skin?:WorldConfig;
+  private studioTime=false;
+  setWorld(world?:WorldConfig){this.skin=world?validateWorld(world):undefined;}
+  setStudioSeed(seed:string){const rng=new SeedableMathRng(seed+':visual');this.background.init(()=>rng.random());this.studioTime=true;}
+
 
   constructor(config: ZyxConfig = DEFAULT_ZYX_CONFIG) {
     this.config = config;
@@ -493,24 +502,30 @@ export class Renderer {
     this.background.init();
   }
 
+  lastWorldProjection: { x: number; y: number; shakeX: number; shakeY: number; width: number; height: number } | null = null;
+
   draw(ctx: CanvasRenderingContext2D, engine: GameEngine, width: number, height: number) {
     ctx.filter = 'none'; // Fix Mortician state leak
-    const t = performance.now();
+    const t = this.studioTime ? engine.presentation.timeMs : performance.now();
     const camX = engine.camera.x;
     const camY = engine.camera.y;
     
     const isDying = engine.state.status === 'DYING';
     const inFlow = engine.state.flowState;
-    const shakeX = engine.state.shake > 0 ? (Math.random() - 0.5) * engine.state.shake : 0;
-    const shakeY = engine.state.shake > 0 ? (Math.random() - 0.5) * engine.state.shake : 0;
+    const shakeX = engine.state.shake > 0 ? (this.studioTime ? Math.sin(t*.17)*.5 : Math.random()-.5) * engine.state.shake : 0;
+    const shakeY = engine.state.shake > 0 ? (this.studioTime ? Math.cos(t*.13)*.5 : Math.random()-.5) * engine.state.shake : 0;
 
+    this.lastWorldProjection = {x:camX,y:camY,shakeX,shakeY,width,height};
     ctx.save();
     ctx.translate(shakeX, shakeY);
 
     // 1. Celestial background (Layer 0)
-    this.background.draw(ctx, width, height, camX, camY, t, engine.state.schema.theme, inFlow, engine.state.kilonovaDist, this.config.flow.bgSpeedMultiplier);
+    const skin=this.skin;
+    const theme=skin?{...engine.state.schema.theme,skyColors:skin.sky}:engine.state.schema.theme;
+    this.background.draw(ctx, width, height, camX, camY, t, theme, inFlow, engine.state.kilonovaDist, this.config.flow.bgSpeedMultiplier,skin);
 
-    const world = realmForLevel(engine.state.schema.theme);
+    const baseWorld = realmForLevel(engine.state.schema.theme);
+    const world=skin?{...baseWorld,structure:skin.material.structure,accent:skin.material.accent}:baseWorld;
     const gap = engine.state.wave ? engine.state.wave.y - engine.state.zyx.y : 9999;
     drawSignature(ctx, world, t, width, height, gap < this.config.wave.warningDistance);
 
@@ -522,6 +537,9 @@ export class Renderer {
     ctx.save();
     ctx.translate(width / 2 - camX, height / 2 - camY);
 
+    if(skin?.reaction.path && skin.reaction.activation){
+      const path=engine.presentation.path();ctx.save();ctx.strokeStyle=skin.reaction.energyColor;ctx.globalAlpha=.65;ctx.lineWidth=skin.reaction.pathWidth;ctx.shadowColor=skin.reaction.energyColor;ctx.shadowBlur=skin.reaction.glow*.5;ctx.beginPath();path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.restore();
+    }
     // 3. Render High-Fidelity Platforms
     engine.platformManager.platforms.forEach(p => {
       if (Math.abs(p.y - camY) > height || Math.abs(p.x - camX) > width) return;
@@ -531,7 +549,7 @@ export class Renderer {
         ctx.globalAlpha = 0.2;
       }
       
-      drawPlatform(ctx, p, t, isMorticianMode, engine.targetPlatform, realmForLevel(engine.state.schema.theme));
+      drawPlatform(ctx,p,t,isMorticianMode,engine.targetPlatform,world,skin,skin?engine.presentation.labelAlpha(p.rowIdx,skin):1,skin?engine.presentation.activation(p,skin):0);
       ctx.globalAlpha = 1.0;
     });
 
@@ -597,11 +615,11 @@ export class Renderer {
     const reformAlpha = forming ? Math.max(0, (engine.reformT - 0.62) / 0.38) : 1;
     if (showBody && engine.state.zyx.voidAlpha !== 0 && engine.state.zyx.voidAlpha !== undefined) {
         ctx.globalAlpha = (forming ? reformAlpha : 1) * engine.state.zyx.voidAlpha;
-        ZYX.draw(ctx, engine.state.zyx, engine.state.zyx.mood, t, engine.state.kilonovaDist);
+        this.drawCharacter(ctx,engine,t);
         ctx.globalAlpha = 1.0;
     } else if (showBody && engine.state.zyx.voidAlpha === undefined && !isDying) {
         ctx.globalAlpha = reformAlpha;
-        ZYX.draw(ctx, engine.state.zyx, engine.state.zyx.mood, t, engine.state.kilonovaDist);
+        this.drawCharacter(ctx,engine,t);
         ctx.globalAlpha = 1.0;
     }
 
@@ -643,7 +661,8 @@ export class Renderer {
     }
     
     // Foreground Debris (Draws above the world space but responds to parallax)
-    this.background.drawForegroundDebris(ctx, width, height, t);
+    this.background.drawForegroundDebris(ctx, width, height, t,skin);
+    if(skin?.plasma.opaque && plasma && plasma.physical.screenY<height && engine.state.impactFlash<=0) this.paintOpaqueBody(ctx,plasma.physical.screenY,width,height,t,skin.plasma.bodyColor);
 
     // 5b. Operation label (Layer 2) — compact plaque; not competing with ambient number
     this.drawOperationLabel(ctx, engine, width, height, t);
@@ -716,6 +735,18 @@ export class Renderer {
     };
   }
 
+  private drawCharacter(ctx:CanvasRenderingContext2D,engine:GameEngine,t:number){
+    if(this.skin?.character.asset==='articulated')drawArticulated(ctx,engine.state.zyx,engine.presentation.latestAge,t,this.skin.character);
+    else ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,t,engine.state.kilonovaDist);
+  }
+  /** Opaque body follows the exact projected physical crest, including when it is above view. */
+  private paintOpaqueBody(ctx:CanvasRenderingContext2D,y:number,w:number,h:number,t:number,color:string){
+    ctx.save();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.beginPath();
+    const edge=(x:number)=>y+Math.sin(x*.021+t*.004*2.2)*PLASMA_PRESENTATION.crest.rollA+Math.sin(x*.047-t*.004*3.1)*PLASMA_PRESENTATION.crest.rollB;
+    ctx.moveTo(-20,edge(-20));for(let x=-6;x<=w+20;x+=14)ctx.lineTo(x,edge(x));ctx.lineTo(w+20,h+20);ctx.lineTo(-20,h+20);ctx.closePath();
+    const g=ctx.createLinearGradient(0,y,0,y+160);g.addColorStop(0,'#ffc85a');g.addColorStop(.22,'#e84718');g.addColorStop(1,color);ctx.fillStyle=g;ctx.fill();
+    if(y>=-20){ctx.beginPath();ctx.moveTo(-20,edge(-20));for(let x=-6;x<=w+20;x+=14)ctx.lineTo(x,edge(x));ctx.strokeStyle='#fff4db';ctx.lineWidth=3;ctx.shadowColor='#ff7300';ctx.shadowBlur=18;ctx.stroke();}ctx.restore();
+  }
   /**
    * Atmosphere is a viewport tint. The crest is drawn only at the wave's
    * projected screen position, and only when that position meets the view.
@@ -804,7 +835,7 @@ export class Renderer {
 
     const valueStr = String(objective.ambientValue);
     const digits = valueStr.length;
-    const cal = getVisualCalibration().ambientTarget;
+    const cal = this.skin ? {targetNumberScale:this.skin.hud.ambientScale,targetNumberOffsetY:this.skin.hud.ambientOffset,targetNumberOpacity:this.skin.hud.ambientOpacity} : getVisualCalibration().ambientTarget;
 
     // Responsive base × calibration scale
     const unit = Math.min(width, height) * (digits <= 1 ? 0.66 : digits === 2 ? 0.58 : 0.46);
@@ -861,7 +892,7 @@ export class Renderer {
     if (!objective) return;
 
     const label = objective.label;
-    const gCal = getVisualCalibration().goalIndicator;
+    const gCal = this.skin ? {scale:this.skin.hud.goalScale,offsetY:this.skin.hud.goalOffset} : getVisualCalibration().goalIndicator;
     const s = gCal.scale;
 
     // Responsive base × calibration scale

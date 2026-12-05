@@ -1,3 +1,4 @@
+import { bindCanvasInput } from '../engine/CanvasInput';
 import { useEffect, useRef, useState } from 'react';
 import { GameEngine } from '../engine/GameEngine';
 import { LEVEL_DATABASE } from '../engine/LevelDatabase';
@@ -31,7 +32,9 @@ export default function LevelStudio() {
     const engine = new GameEngine(canvas, LEVEL_DATABASE[index]);
     engineRef.current = engine;
     let frame = 0;
+    let unbind = () => {};
     if (mode === 'play') {
+      unbind=bindCanvasInput(canvas,(x,y)=>engine.handleRenderedInput(x,y));
       engine.start();
     } else {
       const paint = () => {
@@ -43,6 +46,7 @@ export default function LevelStudio() {
       frame = requestAnimationFrame(paint);
     }
     return () => {
+      unbind();
       cancelAnimationFrame(frame);
       engine.cleanup();
       engineRef.current = null;
@@ -55,6 +59,7 @@ export default function LevelStudio() {
     <div className="studio">
       <aside className="studio-side">
         <div className="eyebrow">Level Studio</div>
+        <a href="?composer=1">Open World Composer</a>
         <h1>{index + 1}. {sector?.name} </h1>
         <p className="fine">{level.id}</p>
         <label>

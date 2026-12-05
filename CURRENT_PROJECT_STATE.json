@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "program": "JM-COM-MASTER-01",
+  "date": "2026-12-05",
+  "reference": {
+    "repository": "paulanerj/MathForge-JumpMath",
+    "commit": "b9d6c6a28f50d2f93d9cb7b300a7339abce35fca",
+    "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
+  },
+  "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
+  "candidate": "JM-AUTO-01 World Composer R1",
+  "status": "isolated candidate; local headless qualification; remote build and owner acceptance pending",
+  "historicalState": "project-state.json (September capture, not active authority)",
+  "report": "docs/JM_AUTO_01.md",
+  "goldenManifest": "GOLDEN_MANIFEST.sha256",
+  "promotionRequires": [
+    "standard project-local test runner",
+    "React settings suite",
+    "full lint and build",
+    "preview verification",
+    "physical-device owner acceptance"
+  ],
+  "parentLocalReleaseA": "646f6bcbd986c77d8ec13ae0f937f1a0c40e49b5",
+  "routes": {
+    "composer": "/?composer=1",
+    "legacyStudio": "/?levelStudio=1",
+    "experimentalFullGame": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice"
+  }
+}

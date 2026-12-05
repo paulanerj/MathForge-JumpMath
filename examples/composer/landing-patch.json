@@ -1,0 +1,20 @@
+{
+  "schema": "jumpmath-world-patch/v1",
+  "changes": [
+    {
+      "op": "set",
+      "path": "reaction.dissolveDurationMs",
+      "value": 220
+    },
+    {
+      "op": "set",
+      "path": "reaction.glow",
+      "value": 24
+    },
+    {
+      "op": "set",
+      "path": "reaction.activationDurationMs",
+      "value": 320
+    }
+  ]
+}

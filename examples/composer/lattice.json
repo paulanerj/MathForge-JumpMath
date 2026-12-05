@@ -1,0 +1,78 @@
+{
+  "schema": "jumpmath-world/v1",
+  "name": "Celestial Lattice",
+  "sky": {
+    "top": "#283d52",
+    "mid": "#142538",
+    "base": "#07111f"
+  },
+  "material": {
+    "structure": "#a9d9d7",
+    "accent": "#e5ead9",
+    "labelColor": "#f4f7ff",
+    "labelSize": 33,
+    "fillOpacity": 0.9,
+    "asset": "porcelain"
+  },
+  "layers": {
+    "far": {
+      "enabled": true,
+      "parallax": 0.02,
+      "opacity": 0.16
+    },
+    "mid": {
+      "enabled": true,
+      "parallax": 0.08,
+      "opacity": 0.22
+    },
+    "near": {
+      "enabled": true,
+      "parallax": 0.25,
+      "opacity": 0.4
+    },
+    "nebula": {
+      "enabled": true,
+      "parallax": 0.05,
+      "opacity": 0.25
+    },
+    "stars": {
+      "enabled": true,
+      "parallax": 0.05,
+      "opacity": 1
+    },
+    "foreground": {
+      "enabled": false,
+      "parallax": 1.5,
+      "opacity": 0.22
+    }
+  },
+  "reaction": {
+    "dissolve": true,
+    "dissolveDelayMs": 0,
+    "dissolveDurationMs": 250,
+    "activation": true,
+    "activationDelayMs": 0,
+    "activationDurationMs": 300,
+    "glow": 16,
+    "path": true,
+    "pathWidth": 2,
+    "energyColor": "#a2f4dc"
+  },
+  "plasma": {
+    "opaque": true,
+    "bodyColor": "#48152e"
+  },
+  "character": {
+    "asset": "articulated",
+    "color": "#9ce9f5",
+    "motion": 1,
+    "landingDurationMs": 350
+  },
+  "hud": {
+    "ambientScale": 1.2,
+    "ambientOpacity": 0.1,
+    "ambientOffset": 0,
+    "goalScale": 0.6,
+    "goalOffset": 54
+  }
+}

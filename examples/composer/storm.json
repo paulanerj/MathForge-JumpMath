@@ -1,0 +1,78 @@
+{
+  "schema": "jumpmath-world/v1",
+  "name": "Storm Array",
+  "sky": {
+    "top": "#573a41",
+    "mid": "#2c2139",
+    "base": "#151022"
+  },
+  "material": {
+    "structure": "#ffbd83",
+    "accent": "#ffddb7",
+    "labelColor": "#f4f7ff",
+    "labelSize": 33,
+    "fillOpacity": 0.9,
+    "asset": "metal"
+  },
+  "layers": {
+    "far": {
+      "enabled": true,
+      "parallax": 0.02,
+      "opacity": 0.16
+    },
+    "mid": {
+      "enabled": true,
+      "parallax": 0.08,
+      "opacity": 0.22
+    },
+    "near": {
+      "enabled": true,
+      "parallax": 0.45,
+      "opacity": 0.4
+    },
+    "nebula": {
+      "enabled": true,
+      "parallax": 0.05,
+      "opacity": 0.65
+    },
+    "stars": {
+      "enabled": true,
+      "parallax": 0.05,
+      "opacity": 1
+    },
+    "foreground": {
+      "enabled": true,
+      "parallax": 1.5,
+      "opacity": 0.15
+    }
+  },
+  "reaction": {
+    "dissolve": true,
+    "dissolveDelayMs": 0,
+    "dissolveDurationMs": 250,
+    "activation": true,
+    "activationDelayMs": 0,
+    "activationDurationMs": 300,
+    "glow": 16,
+    "path": true,
+    "pathWidth": 2,
+    "energyColor": "#ffca80"
+  },
+  "plasma": {
+    "opaque": true,
+    "bodyColor": "#48152e"
+  },
+  "character": {
+    "asset": "articulated",
+    "color": "#ffd39e",
+    "motion": 1,
+    "landingDurationMs": 350
+  },
+  "hud": {
+    "ambientScale": 1.2,
+    "ambientOpacity": 0.1,
+    "ambientOffset": 0,
+    "goalScale": 0.6,
+    "goalOffset": 54
+  }
+}

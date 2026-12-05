@@ -29,6 +29,7 @@ export class SoundEngine {
   private droneGain: GainNode | null = null;
   private droneLfo: OscillatorNode | null = null;
   private bedStarted = false;
+  private bedNodes: AudioNode[] = [];
 
   private pulseTimer = 0;
   private pressureTimer = 0;
@@ -56,7 +57,7 @@ export class SoundEngine {
   private buildGraph(): void {
     if (!this.ctx) return;
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.9;
+    this.master.gain.value = this.muted ? 0 : 0.9;
     this.master.connect(this.ctx.destination);
 
     const levels: Record<SoundBusId, number> = {
@@ -196,6 +197,21 @@ export class SoundEngine {
     this.momentum = 0;
   }
 
+  /** Suspend on backgrounding; resumption is best-effort (iOS may require a gesture). */
+  suspend(): void { if(this.ctx?.state==='running' && typeof this.ctx.suspend==='function') void this.ctx.suspend().catch(()=>{}); }
+  resume(): void { if(this.ctx?.state==='suspended') void this.ctx.resume().catch(()=>{}); }
+
+  /** Permanent teardown of this audio graph; init may construct a new graph later. */
+  dispose(): void {
+    this.stopAll();
+    const ctx=this.ctx;
+    this.ctx=null;
+    for(const bus of Object.values(this.buses)) { try { bus?.disconnect(); } catch {} }
+    try { this.master?.disconnect(); } catch {}
+    this.buses={};this.master=null;this.pulseTimer=0;this.pressureTimer=0;
+    if(ctx && ctx.state!=='closed' && typeof ctx.close==='function') void ctx.close().catch(()=>{});
+  }
+
   // ── Ambience bed ─────────────────────────────────────────────────────────
 
   private startBed(): void {
@@ -211,6 +227,7 @@ export class SoundEngine {
       const lfo = this.ctx.createOscillator();
       lfo.frequency.value = 0.07;
       const lfoG = this.ctx.createGain();
+      this.bedNodes.push(lfoG);
       lfoG.gain.value = 0.35;
       lfo.connect(lfoG);
       lfoG.connect(g.gain);
@@ -224,6 +241,7 @@ export class SoundEngine {
         osc.type = 'sine';
         osc.frequency.value = f;
         const og = this.ctx!.createGain();
+        this.bedNodes.push(og);
         og.gain.value = i === 0 ? 0.55 : 0.35;
         osc.connect(og);
         og.connect(g);
@@ -257,6 +275,9 @@ export class SoundEngine {
         }
         this.droneLfo = null;
       }
+      for(const node of this.bedNodes) { try { node.disconnect(); } catch {} }
+      this.bedNodes = [];
+      try { this.droneGain?.disconnect(); } catch {}
       this.droneGain = null;
       this.bedStarted = false;
     } catch {

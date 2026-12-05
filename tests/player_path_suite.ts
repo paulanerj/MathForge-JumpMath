@@ -1,6 +1,7 @@
 import { setupHeadlessEnv, resetStandardViewport } from './mock_env';
 import { GameEngine } from '../src/engine/GameEngine';
 import { LEVEL_DATABASE } from '../src/engine/LevelDatabase';
+import { clientToCanvasCoords } from '../src/engine/PlatformHitGeometry';
 import { LevelSchema, Platform } from '../src/types';
 
 const env = setupHeadlessEnv();
@@ -239,6 +240,10 @@ export async function runPlayerPathSuite() {
 
     for (const vp of testViewports) {
       canvas.setBoundingRect(vp.left, vp.top, vp.width, vp.height);
+      // Independent forward CSS object-fit: contain projection (not stretch).
+      const scale = Math.min(vp.width / 500, vp.height / 800);
+      const originX = vp.left + (vp.width - 500 * scale) / 2;
+      const originY = vp.top + (vp.height - 800 * scale) / 2;
 
       for (const schema of LEVEL_DATABASE) {
         const engine = new GameEngine(canvas, schema);
@@ -252,12 +257,11 @@ export async function runPlayerPathSuite() {
             // Forward transform: World -> Logical Screen (500x800) -> Viewport Client Coordinates
             const lx = p.x + 500 / 2 - engine.camera.x;
             const ly = p.y + 800 / 2 - engine.camera.y;
-            const clientX = lx * (vp.width / 500) + vp.left;
-            const clientY = ly * (vp.height / 800) + vp.top;
+            const clientX = lx * scale + originX;
+            const clientY = ly * scale + originY;
 
-            // Invert manually to prove mathematical round-trip:
-            const roundTripLx = (clientX - vp.left) * (500 / vp.width);
-            const roundTripLy = (clientY - vp.top) * (800 / vp.height);
+            // Exercise the production inverse, not a duplicate of the test formula.
+            const { lx: roundTripLx, ly: roundTripLy } = clientToCanvasCoords(canvas, clientX, clientY);
             const roundTripWorldX = roundTripLx - 500 / 2 + engine.camera.x;
             const roundTripWorldY = roundTripLy - 800 / 2 + engine.camera.y;
 
@@ -269,8 +273,8 @@ export async function runPlayerPathSuite() {
           const correct = platforms.find(p => p.isCorrect)!;
           const lx = correct.x + 500 / 2 - engine.camera.x;
           const ly = correct.y + 800 / 2 - engine.camera.y;
-          const clientX = lx * (vp.width / 500) + vp.left;
-          const clientY = ly * (vp.height / 800) + vp.top;
+          const clientX = lx * scale + originX;
+          const clientY = ly * scale + originY;
 
           engine.handleInput(clientX, clientY);
           assert(engine.state.zyx.jumping, `Failed jump in viewport ${vp.name}`);
@@ -279,7 +283,7 @@ export async function runPlayerPathSuite() {
       }
     }
     resetStandardViewport(canvas);
-    console.log('  [PASS] Mathematical round-trip precision verified across 5 viewports, 4 progression vectors, and 80 platforms.');
+    console.log('  [PASS] Mathematical round-trip precision verified across 5 viewports, 30 campaign levels, 4 rows per level (1,800 platform projections).');
   }
 
   // -------------------------------------------------------------------------

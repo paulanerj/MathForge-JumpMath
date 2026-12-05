@@ -1,0 +1,62 @@
+/** Versioned, presentation-only authority. No executable strings or gameplay fields. */
+export const LAYER_IDS = ['far','mid','near','nebula','stars','foreground'] as const;
+export type LayerId = typeof LAYER_IDS[number];
+export interface LayerConfig { enabled:boolean; parallax:number; opacity:number; }
+export interface WorldConfig {
+  schema:'jumpmath-world/v1'; name:string;
+  sky:{top:string;mid:string;base:string};
+  material:{structure:string;accent:string;labelColor:string;labelSize:number;fillOpacity:number;asset:'original'|'porcelain'|'crystal'|'metal'};
+  layers:Record<LayerId,LayerConfig>;
+  reaction:{dissolve:boolean;dissolveDelayMs:number;dissolveDurationMs:number;activation:boolean;activationDelayMs:number;activationDurationMs:number;glow:number;path:boolean;pathWidth:number;energyColor:string};
+  plasma:{opaque:boolean;bodyColor:string};
+  character:{asset:'original'|'articulated';color:string;motion:number;landingDurationMs:number};
+  hud:{ambientScale:number;ambientOpacity:number;ambientOffset:number;goalScale:number;goalOffset:number};
+}
+export const ASSETS={platform:['original','porcelain','crystal','metal'],character:['original','articulated']} as const;
+export const ORIGINAL_WORLD:WorldConfig={schema:'jumpmath-world/v1',name:'Reference look',sky:{top:'#101628',mid:'#070814',base:'#04040c'},material:{structure:'#8fd0ff',accent:'#d7e6ff',labelColor:'#f4f7ff',labelSize:33,fillOpacity:.14,asset:'original'},layers:{far:{enabled:true,parallax:.02,opacity:.16},mid:{enabled:true,parallax:.08,opacity:.22},near:{enabled:true,parallax:.25,opacity:.4},nebula:{enabled:true,parallax:.05,opacity:1},stars:{enabled:true,parallax:.05,opacity:1},foreground:{enabled:true,parallax:1.5,opacity:.22}},reaction:{dissolve:false,dissolveDelayMs:0,dissolveDurationMs:250,activation:false,activationDelayMs:0,activationDurationMs:300,glow:16,path:false,pathWidth:2,energyColor:'#80e8ed'},plasma:{opaque:false,bodyColor:'#48152e'},character:{asset:'original',color:'#9ce9f5',motion:1,landingDurationMs:350},hud:{ambientScale:1.2,ambientOpacity:.1,ambientOffset:0,goalScale:.6,goalOffset:54}};
+export type FieldSpec={path:string; label:string; kind:'number'|'boolean'|'color'|'enum'|'text'; min?:number;max?:number;step?:number;options?:readonly string[]};
+const n=(path:string,label:string,min:number,max:number,step=.01):FieldSpec=>({path,label,kind:'number',min,max,step});
+const b=(path:string,label:string):FieldSpec=>({path,label,kind:'boolean'});
+const c=(path:string,label:string):FieldSpec=>({path,label,kind:'color'});
+const e=(path:string,label:string,options:readonly string[]):FieldSpec=>({path,label,kind:'enum',options});
+/** Inspector, patch engine, schema export and validator share this list. */
+export const FIELDS:readonly FieldSpec[]=[{path:'name',label:'World name',kind:'text'},c('sky.top','Sky center'),c('sky.mid','Sky middle'),c('sky.base','Sky edge'),c('material.structure','Platform outline'),c('material.accent','Atmospheric accent'),c('material.labelColor','Numeral color'),n('material.labelSize','Numeral size',22,36,1),n('material.fillOpacity','Material opacity',.05,1),e('material.asset','Platform material',ASSETS.platform),...LAYER_IDS.flatMap(id=>[b(`layers.${id}.enabled`,`${id}: visible`),n(`layers.${id}.parallax`,`${id}: parallax`,0,2),n(`layers.${id}.opacity`,`${id}: opacity`,0,1)]),b('reaction.dissolve','Dissolve solved row'),n('reaction.dissolveDelayMs','Dissolve delay',0,1000,10),n('reaction.dissolveDurationMs','Dissolve duration',0,1500,10),b('reaction.activation','Activate solved path'),n('reaction.activationDelayMs','Activation delay',0,1000,10),n('reaction.activationDurationMs','Activation ramp',0,1500,10),n('reaction.glow','Activation glow',0,32,1),b('reaction.path','Connect activated platforms'),n('reaction.pathWidth','Path width',1,6,1),c('reaction.energyColor','Energy color'),b('plasma.opaque','Opaque Plasma body'),c('plasma.bodyColor','Plasma depth color'),e('character.asset','Character rig',ASSETS.character),c('character.color','Character material'),n('character.motion','Joint motion',0,1.5),n('character.landingDurationMs','Landing settle',100,1000,10),n('hud.ambientScale','Ambient numeral scale',.5,2),n('hud.ambientOpacity','Ambient numeral opacity',.05,.5),n('hud.ambientOffset','Ambient numeral offset',-100,100,1),n('hud.goalScale','Objective size',.4,1.2),n('hud.goalOffset','Objective offset',24,100,1)];
+const byPath=new Map(FIELDS.map(f=>[f.path,f]));
+export function cloneWorld(value:WorldConfig):WorldConfig {return JSON.parse(JSON.stringify(value));}
+export function getField(world:WorldConfig,path:string):unknown {return path.split('.').reduce<any>((v,k)=>v?.[k],world);}
+function putField(world:WorldConfig,path:string,value:unknown){const parts=path.split('.');const key=parts.pop()!;const parent=parts.reduce<any>((v,k)=>v[k],world);parent[key]=value;}
+function checked(field:FieldSpec,value:unknown):boolean {
+  switch(field.kind){case 'number':return typeof value==='number'&&Number.isFinite(value)&&value>=field.min!&&value<=field.max!;case 'boolean':return typeof value==='boolean';case 'color':return typeof value==='string'&&/^#[0-9a-fA-F]{6}$/.test(value);case 'enum':return typeof value==='string'&&field.options!.includes(value);case 'text':return typeof value==='string'&&value.trim().length>0&&value.length<=80;}
+}
+function plain(v:unknown):v is Record<string,unknown>{return !!v&&typeof v==='object'&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);}
+export function validateWorld(raw:unknown):WorldConfig{
+  if(!plain(raw)||raw.schema!=='jumpmath-world/v1')throw Error('Unsupported world schema');
+  const walk=(obj:unknown,base:string)=>{if(!plain(obj))throw Error(`Invalid object: ${base}`);for(const [k,v] of Object.entries(obj)){const p=base?`${base}.${k}`:k;if(p==='schema')continue;if(byPath.has(p)){if(!checked(byPath.get(p)!,v))throw Error(`Invalid value: ${p}`);}else if(FIELDS.some(f=>f.path.startsWith(p+'.')))walk(v,p);else throw Error(`Unknown or protected path: ${p}`);}};
+  walk(raw,'');for(const field of FIELDS){if(!checked(field,getField(raw as unknown as WorldConfig,field.path)))throw Error(`Missing/invalid field: ${field.path}`);}
+  return cloneWorld(raw as unknown as WorldConfig);
+}
+export interface WorldPatch {schema:'jumpmath-world-patch/v1';changes:{op:'set';path:string;value:unknown}[]}
+export function applyPatch(base:WorldConfig,raw:unknown):WorldConfig{
+  if(!plain(raw)||raw.schema!=='jumpmath-world-patch/v1'||!Array.isArray(raw.changes)||raw.changes.length>FIELDS.length||Object.keys(raw).some(k=>!['schema','changes'].includes(k)))throw Error('Invalid patch envelope');
+  const next=validateWorld(base);const seen=new Set<string>();
+  for(const item of raw.changes){if(!plain(item)||item.op!=='set'||typeof item.path!=='string'||Object.keys(item).some(k=>!['op','path','value'].includes(k)))throw Error('Invalid patch operation');const field=byPath.get(item.path);if(!field||!checked(field,item.value)||seen.has(item.path))throw Error(`Invalid, duplicate or protected path: ${item.path}`);seen.add(item.path);putField(next,item.path,item.value);}
+  return validateWorld(next);
+}
+export function changeField(base:WorldConfig,path:string,value:unknown){return applyPatch(base,{schema:'jumpmath-world-patch/v1',changes:[{op:'set',path,value}]});}
+export function diffWorld(a:WorldConfig,b:WorldConfig){return FIELDS.filter(f=>getField(a,f.path)!==getField(b,f.path)).map(f=>({path:f.path,before:getField(a,f.path),after:getField(b,f.path)}));}
+export class WorldHistory {
+  private past:WorldConfig[]=[];private future:WorldConfig[]=[];private value:WorldConfig;
+  constructor(initial:WorldConfig){this.value=validateWorld(initial);}
+  get current(){return cloneWorld(this.value);}
+  get canUndo(){return this.past.length>0;}get canRedo(){return this.future.length>0;}
+  apply(next:WorldConfig){const valid=validateWorld(next);if(!diffWorld(this.value,valid).length)return;this.past.push(this.value);if(this.past.length>80)this.past.shift();this.value=valid;this.future=[];}
+  undo(){if(this.canUndo){this.future.push(this.value);this.value=this.past.pop()!;}return this.current;}
+  redo(){if(this.canRedo){this.past.push(this.value);this.value=this.future.pop()!;}return this.current;}
+}
+export function makePreset(id:'lattice'|'crystal'|'storm'):WorldConfig{
+  const v=cloneWorld(ORIGINAL_WORLD);v.reaction={...v.reaction,dissolve:true,activation:true,path:true};v.plasma.opaque=true;v.character.asset='articulated';v.material.fillOpacity=.9;
+  if(id==='lattice'){v.name='Celestial Lattice';v.material.asset='porcelain';v.sky={top:'#283d52',mid:'#142538',base:'#07111f'};v.material.structure='#a9d9d7';v.material.accent='#e5ead9';v.reaction.energyColor='#a2f4dc';v.layers.nebula.opacity=.25;v.layers.foreground.enabled=false;}
+  if(id==='crystal'){v.name='Frozen Observatory';v.material.asset='crystal';v.sky={top:'#403565',mid:'#1b2348',base:'#0d1028'};v.material.structure='#c6bbff';v.material.accent='#dfd4ff';v.character.color='#e6daff';v.reaction.energyColor='#c5b9ff';v.layers.far.opacity=.38;v.layers.mid.parallax=.045;v.layers.near.opacity=.7;}
+  if(id==='storm'){v.name='Storm Array';v.material.asset='metal';v.sky={top:'#573a41',mid:'#2c2139',base:'#151022'};v.material.structure='#ffbd83';v.material.accent='#ffddb7';v.character.color='#ffd39e';v.reaction.energyColor='#ffca80';v.layers.nebula.opacity=.65;v.layers.near.parallax=.45;v.layers.foreground.opacity=.15;}
+  return validateWorld(v);
+}

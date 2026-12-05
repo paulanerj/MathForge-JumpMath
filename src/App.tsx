@@ -1,3 +1,4 @@
+import { worldPreviewFromSearch } from './composer/PreviewLaunch';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { GameEngine } from './engine/GameEngine';
 import { LevelSchema } from './types';
@@ -26,52 +27,22 @@ import {
   type VisualCalibrationConfig,
 } from './config/visualCalibration';
 import { telemetry } from './debug/DevelopmentTelemetry';
+import { normalizeProgress, normalizePlasmaTuning, updateCompletionCounters, type SessionEvidence, type PlayerProgress } from './session/StoredSettings';
 
 // ─── Persistence ────────────────────────────────────────────────────────────
 const STORAGE_KEY = 'zyrxmath_progress_v2';
 const MUTE_KEY = 'zyrxmath_audio_muted_v1';
 
-interface SessionEvidence {
-  cleanCorrects: number;
-  hintedCorrects: number;
-  mathMisses: number;
-  waveDeaths: number;
-  timerDeaths: number;
-}
-
-interface PlayerProgress {
-  sectorsCleared: string[];
-  highScore: number;
-  bestCombo: number;
-  totalCorrect: number;
-  totalGames: number;
-  lastPlayed: number;
-  resumeSectorId: string | null;
-  resumeLevelIndex: number;
-  lastSession: SessionEvidence | null;
-}
-
-const DEFAULT_PROGRESS: PlayerProgress = {
-  sectorsCleared: [],
-  highScore: 0,
-  bestCombo: 0,
-  totalCorrect: 0,
-  totalGames: 0,
-  lastPlayed: 0,
-  resumeSectorId: null,
-  resumeLevelIndex: 0,
-  lastSession: null,
-};
-
 function loadProgress(): PlayerProgress {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...DEFAULT_PROGRESS, ...JSON.parse(raw) };
-  } catch { /* ignore */ }
-  return { ...DEFAULT_PROGRESS };
+    if (raw) return normalizeProgress(JSON.parse(raw));
+  } catch { /* ignore malformed or unavailable storage */ }
+  return normalizeProgress(null);
 }
 
 function saveProgress(p: PlayerProgress) {
+  if (initialWorldPreview) return; // Experimental full-game play must not persist campaign progress.
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
   } catch { /* ignore */ }
@@ -108,6 +79,7 @@ const CUSTOM_VECTORS = [
   { x: -0.5, y: -0.85 },
 ];
 
+const initialWorldPreview = (()=>{try{return typeof window==='undefined'?undefined:worldPreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
 const initialReview = reviewLaunchFromSearch(typeof window === 'undefined' ? '' : window.location.search);
 const initialPlasmaLab = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('plasmaProbe') === '1';
 
@@ -115,6 +87,8 @@ const initialPlasmaLab = typeof window !== 'undefined' && new URLSearchParams(wi
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const perfRef = useRef<HTMLDivElement>(null);
+  const showPerf = new URLSearchParams(window.location.search).get('perf') === '1';
   const engineRef = useRef<GameEngine | null>(null);
   const [muted, setMuted] = useState(() => {
     try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
@@ -146,6 +120,7 @@ export default function App() {
   const [levelStats, setLevelStats] = useState({ score: 0, combo: 0, correct: 0 });
   const [completedLevel, setCompletedLevel] = useState<CompletedPresentation | null>(null);
   const completionTimerRef = useRef<number | null>(null);
+  const completionConsumedRef = useRef(false);
   const playRef = useRef({ playlist, levelIdx, activeSector });
   playRef.current = { playlist, levelIdx, activeSector };
 
@@ -156,13 +131,7 @@ export default function App() {
   const [plasmaSettings, setPlasmaSettings] = useState<{ entranceDelaySeconds: number; verticalSpeed: number }>(() => {
     try {
       const raw = localStorage.getItem('zyrxmath_plasma_tuning_v2');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          entranceDelaySeconds: typeof parsed.entranceDelaySeconds === 'number' ? parsed.entranceDelaySeconds : 2.5,
-          verticalSpeed: typeof parsed.verticalSpeed === 'number' ? parsed.verticalSpeed : 28,
-        };
-      }
+      if (raw) return normalizePlasmaTuning(JSON.parse(raw));
     } catch { /* ignore */ }
     return {
       entranceDelaySeconds: DEFAULT_ZYX_CONFIG.wave.plasmaEntranceDelaySeconds ?? 2.5,
@@ -370,8 +339,11 @@ export default function App() {
 
     if (!engineRef.current) {
       const plasmaProbe = new URLSearchParams(window.location.search).get('plasmaProbe') === '1';
-      engineRef.current = new GameEngine(canvasRef.current, schema, DEFAULT_ZYX_CONFIG);
+      const wave = normalizePlasmaTuning(plasmaSettings);
+      engineRef.current = new GameEngine(canvasRef.current, schema, createZyxConfig({wave:{plasmaEntranceDelaySeconds:wave.entranceDelaySeconds,plasmaVerticalSpeed:wave.verticalSpeed,baseSpeed:wave.verticalSpeed}}));
+      engineRef.current.renderer.setWorld(initialWorldPreview);
       engineRef.current.plasmaProbe = plasmaProbe;
+      engineRef.current.profiler.enabled = new URLSearchParams(window.location.search).get('perf') === '1';
       setProbeOn(plasmaProbe);
       engineRef.current.audio.setMuted(muted);
       engineRef.current.audio.init();
@@ -380,6 +352,7 @@ export default function App() {
     }
 
     engineRef.current.onLevelComplete = () => {
+      completionConsumedRef.current = false;
       const eng = engineRef.current;
       if (!eng) return;
       const score = eng.state.score ?? 0;
@@ -426,9 +399,15 @@ export default function App() {
     engineRef.current.start();
 
     let hudFrame = 0;
+    let lastPerfPaint = 0;
     const paintHud = () => {
       const eng = engineRef.current;
       if (eng) {
+        if(perfRef.current && performance.now()-lastPerfPaint>=500) {
+          lastPerfPaint=performance.now();
+          const p=eng.profiler.snapshot();
+          perfRef.current.textContent=`${p.fps.toFixed(1)} FPS | P95 ${p.frameP95Ms.toFixed(1)} ms | sim ${p.updateP95Ms.toFixed(1)} ms | draw ${p.renderP95Ms.toFixed(1)} ms | long ${p.longFrames}`;
+        }
         if (scoreEl.current) scoreEl.current.textContent = String(eng.state.score);
         if (comboEl.current) comboEl.current.textContent = String(eng.state.combo);
         if (timeEl.current) timeEl.current.textContent = `${eng.state.timeLeft.toFixed(1)}s`;
@@ -480,7 +459,7 @@ export default function App() {
       if (calibrationModeRef.current) return;
       if (engineRef.current?.state.status !== 'playing') return;
       if (isUiEventTarget(e.target)) return;
-      engineRef.current?.handleInput(e.clientX, e.clientY);
+      engineRef.current?.handleRenderedInput(e.clientX, e.clientY);
     };
     const handleTouch = (e: TouchEvent) => {
       if (screen !== 'playing') return;
@@ -491,7 +470,7 @@ export default function App() {
       if (isUiEventTarget(e.target)) return;
       e.preventDefault();
       const t = e.changedTouches[0];
-      if (t) engineRef.current?.handleInput(t.clientX, t.clientY);
+      if (t) engineRef.current?.handleRenderedInput(t.clientX, t.clientY);
     };
 
     const root = surfaceRef.current;
@@ -505,6 +484,8 @@ export default function App() {
       root.removeEventListener('touchend', handleTouch);
     };
   }, [screen, levelIdx, playlist, reviewMode]);
+
+  useEffect(() => () => destroyEngine(), [destroyEngine]);
 
   // Cleanup on leave play flow
   useEffect(() => {
@@ -602,6 +583,8 @@ export default function App() {
   };
 
   const proceedNext = () => {
+    if (completionConsumedRef.current) return;
+    completionConsumedRef.current = true;
     if (reviewMode) {
       // Review never writes campaign progress.
       if (levelIdx + 1 < playlist.length) {
@@ -615,12 +598,7 @@ export default function App() {
     }
 
     // Update progress
-    const newProgress = { ...progress };
-    newProgress.totalGames += 1;
-    newProgress.totalCorrect += levelStats.correct;
-    newProgress.highScore = Math.max(newProgress.highScore, sessionScore + levelStats.score);
-    newProgress.bestCombo = Math.max(newProgress.bestCombo, Math.max(sessionCombo, levelStats.combo));
-    newProgress.lastPlayed = Date.now();
+    const newProgress = updateCompletionCounters(progress,sessionScore,sessionCombo,levelStats,Date.now());
 
     if (levelIdx + 1 < playlist.length) {
       if (activeSector) {
@@ -693,6 +671,8 @@ export default function App() {
           height={800}
         />
       )}
+
+      {screen === 'playing' && showPerf && <div data-ui="true" ref={perfRef} style={{position:'absolute',left:8,bottom:52,zIndex:80,pointerEvents:'none',background:'#000c',color:'#fff',font:'11px monospace',padding:6}}>Measuring frames…</div>}
 
       {/* ═══ GET READY — objective orientation before play ═══ */}
       {screen === 'ready' && (() => {

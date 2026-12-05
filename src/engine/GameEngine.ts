@@ -1,3 +1,7 @@
+import { PresentationTrack } from '../composer/PresentationTrack';
+import { FixedStepClock } from './FixedStepClock';
+import { frameAction } from './ActionFraming';
+import { FrameProfiler } from '../debug/FrameProfiler';
 import { GameState, LevelSchema, Platform } from '../types';
 import { ZyxConfig, DEFAULT_ZYX_CONFIG, WaveConfig } from '../config';
 import { PlatformManager } from './PlatformManager';
@@ -66,9 +70,22 @@ export class GameEngine {
   loopInstanceId = 0;
   private calibrationFrozen = false;
   private completionPosted = false;
+  private readonly clock = new FixedStepClock();
+  readonly profiler = new FrameProfiler();
+  readonly presentation = new PresentationTrack();
+  private visibilityPaused = false;
+  private lastPerfReport = 0;
+  private readonly onVisibilityChange = () => {
+    this.visibilityPaused = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    this.lastTime = performance.now();
+    this.clock.reset();
+    if (this.visibilityPaused) this.audio.suspend();
+    else this.audio.resume();
+  };
 
   setCalibrationFrozen(frozen: boolean) {
     this.calibrationFrozen = frozen;
+    this.clock.reset();
     if (!frozen) this.lastTime = performance.now();
   }
 
@@ -81,6 +98,9 @@ export class GameEngine {
       this.loopInstanceId++;
       console.log(`[GameEngine] start() called. Spawning loop instance ${this.loopInstanceId}`);
       this.lastTime = performance.now();
+      this.clock.reset();
+      this.visibilityPaused = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', this.onVisibilityChange);
       this.animationFrameId = requestAnimationFrame(this.loop);
     }
   }
@@ -88,7 +108,7 @@ export class GameEngine {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
 
-  constructor(canvas: HTMLCanvasElement, initialSchema?: LevelSchema, config: ZyxConfig = DEFAULT_ZYX_CONFIG, mathEngine?: MathChallengeEngine) {
+  constructor(canvas: HTMLCanvasElement, initialSchema?: LevelSchema, config: ZyxConfig = DEFAULT_ZYX_CONFIG, mathEngine?: MathChallengeEngine, private readonly random:()=>number=()=>Math.random()) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
     this.config = config;
@@ -116,15 +136,16 @@ export class GameEngine {
     this.platformManager = new PlatformManager(this.config.platform);
     this.camera = new Camera(this.config.camera);
     this.renderer = new Renderer(this.config);
-    this.mortician = new MorticianAPI(this.config.catastrophe);
+    this.mortician = new MorticianAPI(this.config.catastrophe,random);
     this.audio = new SoundEngine();
-    this.persona = new PersonaController();
+    this.persona = new PersonaController(random);
     this.mathEngine = mathEngine || new MathChallengeEngine();
     this.challengeTrace = new ChallengeTrace();
     this.init();
   }
 
   init() {
+    this.presentation.reset();
     this.challengeTrace.reset();
     this.platformManager.reset();
     const session = this.mathEngine.initializeSession(this.state.schema, this.config.platform.initialSpawnRows);
@@ -149,8 +170,15 @@ export class GameEngine {
     });
   }
 
-  handleInput(clientX: number, clientY: number) {
-    if (this.calibrationFrozen) return;
+  /** Browser input uses the projection of the last actually presented frame. */
+  handleRenderedInput(clientX:number,clientY:number):void {
+    const p=this.renderer.lastWorldProjection;
+    if(!p || p.width!==this.canvas.width || p.height!==this.canvas.height)return;
+    this.handleInput(clientX,clientY,p);
+  }
+
+  handleInput(clientX: number, clientY: number, projection?: {x:number;y:number;shakeX:number;shakeY:number}) {
+    if (this.calibrationFrozen || this.visibilityPaused) return;
     if (!this.audio.ctx || this.audio.ctx.state === 'suspended') {
       this.audio.init();
       this.audio.play('world.enter');
@@ -173,8 +201,9 @@ export class GameEngine {
     }
 
     const { lx, ly, inBounds } = clientToCanvasCoords(this.canvas, clientX, clientY);
-    const worldX = lx - this.canvas.width / 2 + this.camera.x;
-    const worldY = ly - this.canvas.height / 2 + this.camera.y;
+    if (!inBounds) return;
+    const worldX = lx - this.canvas.width / 2 + (projection?.x ?? this.camera.x) - (projection?.shakeX ?? 0);
+    const worldY = ly - this.canvas.height / 2 + (projection?.y ?? this.camera.y) - (projection?.shakeY ?? 0);
 
     telemetry.recordEvent('INPUT', 'platform_pointer_received', {
       clientX,
@@ -548,6 +577,9 @@ export class GameEngine {
   }
 
   restart() {
+    this.presentation.reset();
+    this.clock.reset();
+    this.renderer.lastWorldProjection = null;
     this.travelPreview = null;
     this.state.status = 'playing';
     this.state.score = 0;
@@ -755,6 +787,7 @@ export class GameEngine {
     if (this.calibrationFrozen) return;
     if (this.plasmaFrozen && !this.plasmaStep) return;
     const stepOnly = this.plasmaStep;
+    if (!stepOnly) this.presentation.advance(dt);
     const effectiveDt = dt * (this.state.timeScale !== undefined ? this.state.timeScale : 1.0);
     if (!stepOnly && this.state.hitstop > 0) {
       this.state.hitstop--;
@@ -816,10 +849,10 @@ export class GameEngine {
         if (this.heatEmit <= 0) {
           this.heatEmit = 0.08;
           this.particles.push({
-            x: zyx.x + (Math.random() - 0.5) * 24,
+            x: zyx.x + (this.random() - 0.5) * 24,
             y: zyx.y - 8,
-            vx: (Math.random() - 0.5) * 30,
-            vy: 40 + Math.random() * 40,
+            vx: (this.random() - 0.5) * 30,
+            vy: 40 + this.random() * 40,
             life: 0.28,
             color: '#ffb45a',
             sz: 2,
@@ -985,6 +1018,7 @@ export class GameEngine {
       });
       this.travelPreview = null;
       this.state.zyx.currentRow = this.targetPlatform.rowIdx;
+      this.presentation.commit(this.targetPlatform);
       this.state.score++;
       this.state.combo++;
       this.correctInRow++;
@@ -999,13 +1033,13 @@ export class GameEngine {
       this.targetPlatform.impactTimer = this.config.platform.impactDuration;
       for (let i = 0; i < this.config.platform.impactParticleCount; i++) {
         this.particles.push({
-          x: this.targetPlatform.x + (Math.random() - 0.5) * 80,
+          x: this.targetPlatform.x + (this.random() - 0.5) * 80,
           y: this.targetPlatform.y - 10,
-          vx: (Math.random() - 0.5) * 200,
-          vy: Math.random() * -150 - 50,
+          vx: (this.random() - 0.5) * 200,
+          vy: this.random() * -150 - 50,
           life: 0.5,
           color: '#00ffff',
-          sz: Math.random() * 4 + 2,
+          sz: this.random() * 4 + 2,
         });
       }
       if (this.correctInRow >= this.WIN_CONDITION) {
@@ -1055,27 +1089,55 @@ export class GameEngine {
     }
   }
 
+  /** Shared stationary decision framing for live and synchronized studio hosts. */
+  frameDecision() {
+    const z=this.state.zyx;
+    if(this.state.status==='playing' && !z.jumping && !z.bouncing && !z.falling) {
+      const next=frameAction(this.camera,this.canvas,this.platformManager.platforms,realmForLevel(this.state.schema.theme).platform,z);
+      this.camera.x=next.x;this.camera.y=next.y;
+    }
+  }
+
   draw() {
     this.renderer.draw(this.ctx, this, this.canvas.width, this.canvas.height);
   }
 
+  /** Live host frames use fixed simulation ticks. Direct update(dt) remains
+   * the explicit reference/test stepping API; its caller owns the timestep. */
   loop = (time: number) => {
-    if (this.animationFrameId === null) {
-      console.warn(`[GameEngine] Orphaned loop instance detected and prevented!`);
-      return;
-    }
-    const dt = Math.min((time - this.lastTime) / 1000, this.config.gameplay.maxDeltaTime);
+    if (this.animationFrameId === null) return;
+    const generation = this.loopInstanceId;
+    const elapsed = Math.max(0,(time-this.lastTime)/1000);
     this.lastTime = time;
-    this.update(dt);
-    this.draw();
-    this.animationFrameId = requestAnimationFrame(this.loop);
+    if (!this.visibilityPaused) {
+      const profile = this.profiler.enabled;
+      const start = profile ? performance.now() : 0;
+      const frozen = this.calibrationFrozen || this.plasmaFrozen;
+      if (frozen) this.clock.reset();
+      const result = frozen ? {steps:0,droppedSeconds:0} : this.clock.advance(elapsed,this.config.gameplay.maxDeltaTime,dt=>this.update(dt));
+      // Clamp only when selecting a row. Intentional flight and probe framing remain untouched.
+      if(!frozen) this.frameDecision();
+      const afterUpdate = profile ? performance.now() : 0;
+      this.draw();
+      if(profile && elapsed>0) {
+        const afterDraw=performance.now();
+        this.profiler.record({intervalMs:elapsed*1000,updateMs:afterUpdate-start,renderMs:afterDraw-afterUpdate,steps:result.steps,droppedSeconds:result.droppedSeconds});
+        if(time-this.lastPerfReport>=2000) {
+          this.lastPerfReport=time;
+          telemetry.recordEvent('PERFORMANCE','frame_profile',{...this.profiler.snapshot(),levelId:this.state.schema.id,platforms:this.platformManager.platforms.length,particles:this.particles.length});
+        }
+      }
+    } else this.clock.reset();
+    // Cleanup can run inside a completion callback. Never resurrect an old loop.
+    if(this.animationFrameId!==null && this.loopInstanceId===generation) this.animationFrameId=requestAnimationFrame(this.loop);
   };
 
   cleanup() {
-    console.log(`[GameEngine] cleanup() called. Terminating loop instance ${this.loopInstanceId}`);
-    if (this.animationFrameId) {
-      cancelAnimationFrame(this.animationFrameId);
-      this.animationFrameId = null;
-    }
+    if (this.animationFrameId !== null) cancelAnimationFrame(this.animationFrameId);
+    this.animationFrameId = null;
+    this.clock.reset();
+    this.renderer.lastWorldProjection = null;
+    if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange',this.onVisibilityChange);
+    this.audio.dispose();
   }
 }
