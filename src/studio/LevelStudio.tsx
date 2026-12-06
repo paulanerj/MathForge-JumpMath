@@ -1,3 +1,4 @@
+import {registerCanvas,logicalSize} from '../engine/CanvasSurface';
 import { bindCanvasInput } from '../engine/CanvasInput';
 import { useEffect, useRef, useState } from 'react';
 import { GameEngine } from '../engine/GameEngine';
@@ -29,6 +30,7 @@ export default function LevelStudio() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    registerCanvas(canvas);
     const engine = new GameEngine(canvas, LEVEL_DATABASE[index]);
     engineRef.current = engine;
     let frame = 0;
@@ -144,8 +146,8 @@ function paintStudioOverlay(
   cameraOverlay: boolean,
   parallaxDebug: boolean,
 ) {
-  const width = engine.canvas.width;
-  const height = engine.canvas.height;
+  const width = logicalSize(engine.canvas).width;
+  const height = logicalSize(engine.canvas).height;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (cameraOverlay) {

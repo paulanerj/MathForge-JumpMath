@@ -1,11 +1,14 @@
+import type {ExpressionEvent} from './ExpressionTimeline';
 import type { Platform } from '../types';
 import type { WorldConfig } from './WorldConfig';
 /** A bounded presentation ledger of confirmed landings. It never influences math or collisions. */
 export class PresentationTrack {
-  timeMs=0;private landed=new Map<number,{id:string;x:number;y:number;at:number}>();
+  timeMs=0;private events=new Map<ExpressionEvent,number>();private landed=new Map<number,{id:string;x:number;y:number;at:number}>();
   advance(dt:number){if(Number.isFinite(dt)&&dt>0)this.timeMs+=dt*1000;}
-  reset(){this.timeMs=0;this.landed.clear();}
-  commit(p:Platform){this.landed.set(p.rowIdx,{id:p.id,x:p.x,y:p.y,at:this.timeMs});while(this.landed.size>64)this.landed.delete(this.landed.keys().next().value!);}
+  reset(){this.timeMs=0;this.landed.clear();this.events.clear();}
+  signal(event:ExpressionEvent){this.events.set(event,this.timeMs);}
+  eventAge(event:ExpressionEvent){const at=this.events.get(event);return at===undefined?null:Math.max(0,this.timeMs-at);}
+  commit(p:Platform){this.signal('land');this.landed.set(p.rowIdx,{id:p.id,x:p.x,y:p.y,at:this.timeMs});while(this.landed.size>64)this.landed.delete(this.landed.keys().next().value!);}
   age(row:number){const event=this.landed.get(row);return event?Math.max(0,this.timeMs-event.at):null;}
   labelAlpha(row:number,config:WorldConfig){const age=this.age(row);return !config.reaction.dissolve||age===null?1:1-ramp(age,config.reaction.dissolveDelayMs,config.reaction.dissolveDurationMs);}
   activation(p:Platform,config:WorldConfig){const event=this.landed.get(p.rowIdx);return config.reaction.activation&&event?.id===p.id?ramp(this.timeMs-event.at,config.reaction.activationDelayMs,config.reaction.activationDurationMs):0;}

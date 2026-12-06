@@ -1,3 +1,5 @@
+import {AdventureRuntime} from '../adventure/AdventureRules';
+import {logicalSize,prepareCanvas} from './CanvasSurface';
 import { PresentationTrack } from '../composer/PresentationTrack';
 import { FixedStepClock } from './FixedStepClock';
 import { frameAction } from './ActionFraming';
@@ -73,6 +75,9 @@ export class GameEngine {
   private readonly clock = new FixedStepClock();
   readonly profiler = new FrameProfiler();
   readonly presentation = new PresentationTrack();
+  adventure?:AdventureRuntime;
+  enableAdventure(){if(!this.adventure)this.adventure=new AdventureRuntime();}
+
   private visibilityPaused = false;
   private lastPerfReport = 0;
   private readonly onVisibilityChange = () => {
@@ -146,6 +151,7 @@ export class GameEngine {
 
   init() {
     this.presentation.reset();
+    this.adventure?.reset();
     this.challengeTrace.reset();
     this.platformManager.reset();
     const session = this.mathEngine.initializeSession(this.state.schema, this.config.platform.initialSpawnRows);
@@ -173,7 +179,7 @@ export class GameEngine {
   /** Browser input uses the projection of the last actually presented frame. */
   handleRenderedInput(clientX:number,clientY:number):void {
     const p=this.renderer.lastWorldProjection;
-    if(!p || p.width!==this.canvas.width || p.height!==this.canvas.height)return;
+    if(!p || p.width!==logicalSize(this.canvas).width || p.height!==logicalSize(this.canvas).height)return;
     this.handleInput(clientX,clientY,p);
   }
 
@@ -202,8 +208,8 @@ export class GameEngine {
 
     const { lx, ly, inBounds } = clientToCanvasCoords(this.canvas, clientX, clientY);
     if (!inBounds) return;
-    const worldX = lx - this.canvas.width / 2 + (projection?.x ?? this.camera.x) - (projection?.shakeX ?? 0);
-    const worldY = ly - this.canvas.height / 2 + (projection?.y ?? this.camera.y) - (projection?.shakeY ?? 0);
+    const worldX = lx - logicalSize(this.canvas).width / 2 + (projection?.x ?? this.camera.x) - (projection?.shakeX ?? 0);
+    const worldY = ly - logicalSize(this.canvas).height / 2 + (projection?.y ?? this.camera.y) - (projection?.shakeY ?? 0);
 
     telemetry.recordEvent('INPUT', 'platform_pointer_received', {
       clientX,
@@ -314,7 +320,7 @@ export class GameEngine {
       nextRowIdx: nextRow,
       progressionVector: rawPv,
       camera: { x: this.camera.x, y: this.camera.y },
-      viewport: { width: this.canvas.width, height: this.canvas.height },
+      viewport: { width: logicalSize(this.canvas).width, height: logicalSize(this.canvas).height },
       currentRowBounds: { minX: currentMinX, maxX: currentMaxX },
       nextRowBounds: { minX: nextMinX, maxX: nextMaxX },
       isFramedCorrectly,
@@ -363,7 +369,7 @@ export class GameEngine {
       waveY: this.state.wave.y,
       playerY: this.state.zyx.y,
       cameraY: this.camera.y,
-      viewportHeight: this.canvas.height,
+      viewportHeight: logicalSize(this.canvas).height,
       spawnDistance: spawnDist,
       collisionDistance: this.config.wave.proximityCollisionDist,
       warningDistance: this.config.wave.warningDistance,
@@ -452,7 +458,7 @@ export class GameEngine {
   calculateNewLevelEntranceY(): number {
     const delay = this.config.wave.plasmaEntranceDelaySeconds ?? 2.5;
     const speed = this.config.wave.plasmaVerticalSpeed ?? this.config.wave.baseSpeed;
-    const viewportHeight = this.canvas?.height || 800;
+    const viewportHeight = logicalSize(this.canvas).height || 800;
     const initialCameraY = -this.config.camera.targetOffsetY;
     return (viewportHeight / 2) + initialCameraY + (speed * delay);
   }
@@ -476,7 +482,7 @@ export class GameEngine {
     if (this.state.wave) {
       const delay = this.config.wave.plasmaEntranceDelaySeconds ?? 2.5;
       const speed = this.config.wave.plasmaVerticalSpeed ?? this.config.wave.baseSpeed;
-      const viewportHeight = this.canvas?.height || 800;
+      const viewportHeight = logicalSize(this.canvas).height || 800;
       const spawnDist = (viewportHeight / 2) - this.config.camera.targetOffsetY + (speed * delay);
       this.placeWave(this.state.zyx.y + spawnDist);
     }
@@ -509,6 +515,8 @@ export class GameEngine {
   executeJump(platform: Platform) {
     if (this.state.zyx.jumping || this.state.zyx.bouncing || this.state.zyx.falling || this.state.status !== 'playing') return;
     if (platform.rowIdx <= this.state.zyx.currentRow) return;
+    this.adventure?.onLaunch(platform);
+    this.presentation.signal('launch');
     this.persona.onJump(this.state.timeLeft);
     this.audio.play('motion.depart');
     this.targetPlatform = platform;
@@ -578,6 +586,7 @@ export class GameEngine {
 
   restart() {
     this.presentation.reset();
+    this.adventure?.reset();
     this.clock.reset();
     this.renderer.lastWorldProjection = null;
     this.travelPreview = null;
@@ -634,6 +643,8 @@ export class GameEngine {
   }
 
   respawn() {
+    this.presentation.signal('recover');
+    this.adventure?.recover();
     this.state.status = 'playing';
     this.state.timeLeft = this.config.gameplay.turnTimeLimit;
     this.state.combo = 0;
@@ -696,6 +707,8 @@ export class GameEngine {
 
   /** Plasma contact returns to the last committed landing. It does not open a new math session. */
   private recoverFromPlasma() {
+    this.presentation.signal('recover');
+    this.adventure?.recover();
     const pose = this.safePose;
     const z = this.state.zyx;
     z.x = pose.x;
@@ -815,6 +828,8 @@ export class GameEngine {
       if (this.reformT < 1) this.reformT = Math.min(1, this.reformT + dt / 0.55);
       this.state.timeLeft -= effectiveDt;
       const zyx = this.state.zyx;
+      this.adventure?.advance(this,dt);
+      if(this.state.status!=='playing')return;
       if (this.state.combo >= this.config.flow.comboThreshold && this.state.timeLeft > this.config.flow.minTimeLeft) {
         this.state.flowState = true;
       } else if (this.state.timeLeft <= this.config.flow.minTimeLeft) {
@@ -886,9 +901,10 @@ export class GameEngine {
         zyx.sx = 1 - Math.sin(arcT * Math.PI) * this.config.jump.stretchX;
         if (zyx.t >= 1) {
           zyx.t = 1;
-          zyx.jumping = false;
           zyx.x = zyx.target.x;
           zyx.y = zyx.target.y;
+          if(this.adventure?.contact(this))return;
+          zyx.jumping = false;
           this.handleLanding();
           logicalY = zyx.y;
           zyx.sx = 1;
@@ -897,6 +913,7 @@ export class GameEngine {
           zyx.x = zyx.start.x + (zyx.target.x - zyx.start.x) * zyx.t;
           logicalY = zyx.start.y + (zyx.target.y - zyx.start.y) * zyx.t;
           zyx.y = logicalY - Math.sin(arcT * Math.PI) * this.config.jump.apexHeight;
+          if(this.adventure?.contact(this))return;
         }
       } else if (zyx.bouncing) {
         const g = zyx as any;
@@ -964,7 +981,7 @@ export class GameEngine {
         });
       }
       if (this.mortician.deathComplete) {
-        if (this.state.deathType === 'wave') this.recoverFromPlasma();
+        if (this.state.deathType === 'wave' || this.adventure?.failure) this.recoverFromPlasma();
         else this.respawn();
       }
     } else if (this.state.status === 'level_complete') {
@@ -1019,6 +1036,7 @@ export class GameEngine {
       this.travelPreview = null;
       this.state.zyx.currentRow = this.targetPlatform.rowIdx;
       this.presentation.commit(this.targetPlatform);
+      this.adventure?.onLand(this.targetPlatform);
       this.state.score++;
       this.state.combo++;
       this.correctInRow++;
@@ -1067,6 +1085,8 @@ export class GameEngine {
       this.noteSpawned(nextChallenge, nextRowIdx, 'after-resolve');
       this.captureSafePose();
     } else {
+      this.presentation.signal('wrong');
+      this.adventure?.onWrong(this.targetPlatform);
       telemetry.recordEvent('PLATFORM', 'wrong_platform_landed', {
         rowIdx: this.targetPlatform.rowIdx,
       });
@@ -1083,7 +1103,7 @@ export class GameEngine {
       g.bounceT = 0;
       g.bounceHold = this.config.jump.bounceHoldFrames;
       g.start = { x: g.x, y: g.y };
-      const backX = g.prevX !== undefined ? g.prevX : this.canvas.width / 2;
+      const backX = g.prevX !== undefined ? g.prevX : logicalSize(this.canvas).width / 2;
       const backY = g.prevY !== undefined ? g.prevY : 720;
       g.target = { x: backX, y: backY - 15 };
     }
@@ -1093,13 +1113,14 @@ export class GameEngine {
   frameDecision() {
     const z=this.state.zyx;
     if(this.state.status==='playing' && !z.jumping && !z.bouncing && !z.falling) {
-      const next=frameAction(this.camera,this.canvas,this.platformManager.platforms,realmForLevel(this.state.schema.theme).platform,z);
+      const next=frameAction(this.camera,logicalSize(this.canvas),this.platformManager.platforms,realmForLevel(this.state.schema.theme).platform,z);
       this.camera.x=next.x;this.camera.y=next.y;
     }
   }
 
   draw() {
-    this.renderer.draw(this.ctx, this, this.canvas.width, this.canvas.height);
+    const size=prepareCanvas(this.canvas,this.ctx);
+    this.renderer.draw(this.ctx,this,size.width,size.height);
   }
 
   /** Live host frames use fixed simulation ticks. Direct update(dt) remains

@@ -1,0 +1,23 @@
+/** Actual React editor interaction contract under jsdom; not physical-browser certification. */
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import React,{act} from 'react';
+import {createRoot} from 'react-dom/client';
+const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'https://jumpmath.test/?composer=1',pretendToBeVisual:true});
+const g=globalThis as any;g.window=dom.window;g.document=dom.window.document;g.location=dom.window.location;g.localStorage=dom.window.localStorage;g.sessionStorage=dom.window.sessionStorage;g.HTMLCanvasElement=dom.window.HTMLCanvasElement;g.Element=dom.window.Element;g.IS_REACT_ACT_ENVIRONMENT=true;
+Object.defineProperty(g,'navigator',{value:dom.window.navigator,configurable:true});
+let seq=0;const raf=new Map<number,FrameRequestCallback>();g.requestAnimationFrame=(fn:FrameRequestCallback)=>{raf.set(++seq,fn);return seq;};g.cancelAnimationFrame=(id:number)=>raf.delete(id);
+const noop=()=>{};const context=new Proxy({measureText:()=>({width:20}),createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop}),createPattern:()=>null,getLineDash:()=>[]},{get:(o:any,k)=>k in o?o[k]:noop,set:(o:any,k,v)=>{o[k]=v;return true;}});
+(dom.window.HTMLCanvasElement.prototype as any).getContext=()=>context;(dom.window.HTMLCanvasElement.prototype as any).getBoundingClientRect=()=>({left:0,top:0,width:500,height:800});
+const {telemetry}=await import('../src/debug/DevelopmentTelemetry');telemetry.setEnabled(false);
+const {default:Composer}=await import('../src/composer/WorldComposer');const rootEl=document.querySelector('#root')!;const root=createRoot(rootEl);
+const click=async(label:string)=>{const b=Array.from(rootEl.querySelectorAll('button')).find(x=>x.textContent?.trim()===label);assert.ok(b,`Missing ${label}`);await act(async()=>b.click());};
+await act(async()=>root.render(React.createElement(Composer)));assert.equal(rootEl.querySelectorAll('canvas').length,2);
+await click('Correct landing');await click('Step 1 s');assert.ok([...rootEl.querySelectorAll('.wc-hud')].every(x=>x.textContent?.includes('Row 1 · Score 1')));
+await click('Crystal');assert.match(rootEl.querySelectorAll('.wc-preview-title')[1].textContent!,/Frozen Observatory/);await click('Undo');assert.match(rootEl.querySelectorAll('.wc-preview-title')[1].textContent!,/Celestial Lattice/);await click('Redo');assert.match(rootEl.querySelectorAll('.wc-preview-title')[1].textContent!,/Frozen Observatory/);
+await click('character');assert.ok(rootEl.textContent?.includes('Concern begins'));await click('timeline');assert.ok(rootEl.textContent?.includes('Character reaction clips'));await click('scenery');assert.ok(rootEl.textContent?.includes('far: scenery asset'));
+await click('Show current JSON');const textareas=rootEl.querySelectorAll('textarea');const cfg=JSON.parse(textareas[1].value);assert.equal(cfg.character.asset,'expressive');assert.equal(cfg.scenery.far.asset,'mountains');
+await click('Validate & diff');assert.match(rootEl.querySelector('[role=status]')!.textContent!,/Valid configuration/);await click('Apply');await click('Save preset');assert.ok(localStorage.getItem('jumpmath-composer-presets-v1')?.includes('Frozen Observatory'));
+const select=Array.from(rootEl.querySelectorAll('select')).find(x=>Array.from(x.options).some(o=>o.text==='A/B/C/D'))!;await act(async()=>{select.value='4';select.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});assert.equal(rootEl.querySelectorAll('canvas').length,4);
+await click('Correct landing');await click('Step 1 s');assert.ok([...rootEl.querySelectorAll('.wc-hud')].every(x=>x.textContent?.includes('Row 1 · Score 1')));
+await act(async()=>root.unmount());assert.equal(raf.size,0);dom.window.close();console.log('PASS: actual React Composer 2/4 engines, correct landing, skin presets, undo/redo, timeline and scenery panels, JSON validation/apply, save, unmount cleanup');

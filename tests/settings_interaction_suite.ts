@@ -61,6 +61,7 @@ async function runSettingsContractSuite() {
     save: () => {},
     restore: () => {},
     translate: () => {},
+    setTransform: () => {},
     rotate: () => {},
     scale: () => {},
     createLinearGradient: () => ({ addColorStop: () => {} }),

@@ -1,3 +1,4 @@
+import {logicalSize} from './CanvasSurface';
 /**
  * PLATFORM HIT GEOMETRY & VIEWPORT COORDINATE AUTHORITY (R1)
  *
@@ -70,8 +71,8 @@ export function clientToCanvasCoords(
     return { lx: 0, ly: 0, inBounds: false };
   }
 
-  const canvasW = canvas.width || 500;
-  const canvasH = canvas.height || 800;
+  const canvasW = logicalSize(canvas).width || 500;
+  const canvasH = logicalSize(canvas).height || 800;
 
   // CSS object-fit: contain centers the actual image inside its element.
   const scale = Math.min(rect.width / canvasW, rect.height / canvasH);

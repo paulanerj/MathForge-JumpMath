@@ -1,10 +1,13 @@
-import type { WorldConfig } from '../composer/WorldConfig';
+import type { WorldConfig, WorldMotif, SceneryId } from '../composer/WorldConfig';
 import { platformParts, tracePart } from '../engine/PlatformShape';
 import type { CrestStyle, MotifId, RealmSpec } from './realms';
 
-function motif(ctx: CanvasRenderingContext2D, id: MotifId, x: number, y: number, s: number, t: number): void {
+function motif(ctx: CanvasRenderingContext2D, id: MotifId | WorldMotif, x: number, y: number, s: number, t: number): void {
   ctx.beginPath();
-  if (id === 'lattice') {
+  if(id==='mountains'){ctx.moveTo(x-s*1.6,y+s*.8);ctx.lineTo(x-s*.7,y-s*.7);ctx.lineTo(x-s*.1,y+s*.1);ctx.lineTo(x+s*.55,y-s*1.15);ctx.lineTo(x+s*1.6,y+s*.8);ctx.closePath();ctx.fill();ctx.stroke();}
+  else if(id==='crystals'){ctx.moveTo(x,y-s);ctx.lineTo(x+s*.45,y-s*.2);ctx.lineTo(x+s*.3,y+s);ctx.lineTo(x-s*.35,y+s*.55);ctx.lineTo(x-s*.48,y-s*.25);ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(x,y-s);ctx.lineTo(x+s*.08,y+s*.85);ctx.stroke();}
+  else if(id==='clouds'){ctx.ellipse(x,y,s*1.6,s*.35,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(x-s*.5,y-s*.15,s*.8,s*.27,0,0,Math.PI*2);ctx.fill();}
+  else if (id === 'lattice') {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       const px = x + Math.cos(a) * s;
@@ -70,9 +73,16 @@ export function drawWorldPlanes(
   w: number,
   h: number,
   layers?: WorldConfig['layers'],
+  scenery?: WorldConfig['scenery'],
 ): void {
   ctx.save();
   ctx.lineWidth = 1;
+  if(scenery){
+    const wrap=(value:number,range:number)=>((value%range)+range)%range;
+    for(const id of ['far','mid','near'] as SceneryId[]){const layer=layers?.[id],spec=scenery[id];if(layer?.enabled===false)continue;ctx.globalAlpha=layer?.opacity??.2;ctx.strokeStyle=spec.color;ctx.fillStyle=spec.color;
+      for(let i=0;i<spec.density;i++){const x=wrap(i*173+ax*(layer?.parallax??.05)+t*.012*spec.drift,w+180)-90;const y=wrap(i*233+ay*(layer?.parallax??.05),h+180)-90;const size=(id==='far'?65:id==='mid'?28:4)*spec.size;const asset=spec.asset==='original'?realm.far[i%2]:spec.asset;motif(ctx,asset,x,y,size,t);}
+    }ctx.restore();return;
+  }
   ctx.strokeStyle = realm.structure;
   ctx.globalAlpha = layers?.far.opacity ?? 0.16;
   for (let i = 0; i < (layers?.far.enabled===false?0:3); i++) {

@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-01 World Composer R1",
-  "status": "isolated candidate; local headless qualification; remote build and owner acceptance pending",
+  "candidate": "JM-AUTO-02 Expressive Numerix / Adventure Lab R1",
+  "status": "isolated candidate; local targeted tests passed; remote full qualification pending",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_01.md",
+  "report": "docs/JM_AUTO_02.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -24,6 +24,8 @@
   "routes": {
     "composer": "/?composer=1",
     "legacyStudio": "/?levelStudio=1",
-    "experimentalFullGame": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice"
-  }
+    "experimentalFullGame": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice",
+    "adventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=1"
+  },
+  "parentCandidate": "b1816ffff96760646da65d18c398b3f37ef4feaa"
 }

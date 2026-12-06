@@ -1,3 +1,5 @@
+import {drawAdventurePlatform,drawAdventureHazard,drawAdventureHud} from '../adventure/AdventureDraw';
+import {blobPose,traceBlob,type BlobPose} from '../composer/BlobExpression';
 import { validateWorld, type WorldConfig } from '../composer/WorldConfig';
 import { drawArticulated } from '../composer/CharacterRig';
 import { SeedableMathRng } from '../math/MathRng';
@@ -33,9 +35,10 @@ const ZYX = (() => {
     bored: { eye: { yOff:-74, rX:8.0, rY:5.0, pupilR:2.5, glow:'rgba(150,150,150,0.2)', pupilCol:'#cccccc' }, mouth:{ type:'flat', y:-53, r:7, a0:0, a1:0, col:'rgba(80,80,80,0.6)', lw:2.4 } },
   };
 
-  function draw(ctx: CanvasRenderingContext2D, g: any, mood: string, t: number, kilonovaDist: number = 100) {
+  function draw(ctx: CanvasRenderingContext2D, g: any, mood: string, t: number, kilonovaDist: number = 100, pose?:BlobPose) {
     const isOverheating = kilonovaDist < 50;
-    const pal = PALETTES[isOverheating ? 'heatSickness' : mood] || PALETTES.content;
+    let pal = PALETTES[isOverheating ? 'heatSickness' : pose?.frantic?'critical':pose?.panic?'danger':mood] || PALETTES.content;
+    if(pose && !isOverheating && !pose.panic && mood==='content' && pose.tint!=='#9ce9f5'){pal={...pal,bodyTop:pose.tint+'cc',bodyMid:pose.tint+'99',bodyBase:pose.tint+'4d',outline:pose.tint+'cc',bulb:pose.tint};}
     const expr = EXPRESSIONS[mood] || EXPRESSIONS.content;
 
     ctx.save();
@@ -76,11 +79,11 @@ const ZYX = (() => {
     }
 
     if (mood === 'critical') {
-        filamentRot += (Math.random() - 0.5) * 0.6; // Furious zig-zag glitch
+        filamentRot += pose?Math.sin(t*.13)*.3:(Math.random() - 0.5) * 0.6; // Furious zig-zag glitch
     }
 
     ctx.save();
-    ctx.translate(0, -100);
+    ctx.translate(pose?.sway??0, -100+(pose?.top??0));
     ctx.rotate(filamentRot);
 
     // Filaments (Arc lines)
@@ -89,10 +92,11 @@ const ZYX = (() => {
     ctx.shadowColor = pal.filamentGlow;
     ctx.shadowBlur = 10;
     ctx.beginPath();
-    if (mood === 'critical') {
+    if (mood === 'critical' || pose?.frantic) {
+       const jitter=(phase:number)=>pose?Math.sin(t*.21+phase)*2+2:Math.random()*4;
        // Glitched filament path
-       ctx.moveTo(-10, 0); ctx.lineTo(-15 + Math.random()*4, -15); ctx.lineTo(-5 + Math.random()*4, -30);
-       ctx.moveTo(10, 0);  ctx.lineTo(15 + Math.random()*4, -15);  ctx.lineTo(5 + Math.random()*4, -30);
+       ctx.moveTo(-10, 0); ctx.lineTo(-15 + jitter(1), -15); ctx.lineTo(-5 + jitter(2), -30);
+       ctx.moveTo(10, 0);  ctx.lineTo(15 + jitter(3), -15);  ctx.lineTo(5 + jitter(4), -30);
     } else {
        ctx.moveTo(-10, 0); ctx.quadraticCurveTo(-15, -15, -5, -30);
        ctx.moveTo(10, 0);  ctx.quadraticCurveTo(15, -15, 5, -30);
@@ -134,14 +138,13 @@ const ZYX = (() => {
     
     ctx.shadowColor = pal.aura;
     ctx.shadowBlur = 20 + pulseScore * 0.5;
-    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, br); ctx.fill();
+    if(pose)traceBlob(ctx,pose);else {ctx.beginPath();ctx.roundRect(bx, by, bw, bh, br);} ctx.fill();
     ctx.shadowBlur = 0;
     
     // Zyx Reflection (Pre-Shockwave Visuals)
     if (kilonovaDist < 50) {
        ctx.save();
-       ctx.beginPath();
-       ctx.roundRect(bx, by, bw, bh, br);
+       if(pose)traceBlob(ctx,pose);else {ctx.beginPath();ctx.roundRect(bx, by, bw, bh, br);}
        ctx.clip(); // Clip precisely to Zyx's boundary
 
        const intensity = Math.min(1.0, (50 - kilonovaDist) / 50);
@@ -157,7 +160,7 @@ const ZYX = (() => {
     
     // Dark outline 
     ctx.strokeStyle = pal.outline; ctx.lineWidth = BODY.outlineWidth;
-    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, br); ctx.stroke();
+    if(pose)traceBlob(ctx,pose);else {ctx.beginPath();ctx.roundRect(bx, by, bw, bh, br);} ctx.stroke();
 
     // Number zone glow patch
     const ncy = BODY.numZoneCY, ncx = 0;
@@ -174,7 +177,8 @@ const ZYX = (() => {
     ctx.fillText(g.val, ncx, ncy); ctx.shadowBlur = 0;
 
     // Eyes
-    const e = expr.eye;
+    const e = {...expr.eye};
+    if(pose){e.rY*=pose.eyeOpen;e.yOff=Math.min(-71,-74+pose.top*.3);e.pupilR=Math.min(e.pupilR,Math.max(.6,e.rY*.65));}
     let pXoff = 0;
     let pYoff = 0;
     if (g.targetAngle !== undefined) {
@@ -186,16 +190,23 @@ const ZYX = (() => {
        pYoff = 0;
     }
 
-    [-12, 12].forEach(ex => {
+    if(pose){pXoff=Math.max(-3,Math.min(3,pose.gazeX));pYoff=Math.max(-Math.max(0,e.rY-e.pupilR),Math.min(Math.max(0,e.rY-e.pupilR),pose.gazeY));}
+    [-12, 12].forEach(rawEx => {
+      const ex=rawEx+(pose?.sway??0)*.65;
       ctx.fillStyle = isOverheating ? 'rgba(255,255,0,0.5)' : e.glow; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX + 4, e.rY + 4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(240,248,255,0.92)'; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX + 1, e.rY + 1, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#0a1628'; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX, e.rY, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = isOverheating ? '#ffff00' : e.pupilCol; ctx.beginPath(); ctx.arc(ex + pXoff, e.yOff + pYoff, e.pupilR, 0, Math.PI * 2); ctx.fill();
+      if(!pose || pose.eyeOpen>.3){ctx.fillStyle = isOverheating ? '#ffff00' : e.pupilCol; ctx.beginPath(); ctx.arc(ex + pXoff, e.yOff + pYoff, e.pupilR, 0, Math.PI * 2); ctx.fill();}
+      else {ctx.strokeStyle=pal.outline;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ex-5,e.yOff);ctx.lineTo(ex+5,e.yOff);ctx.stroke();}
     });
 
     // Mouth
     const m = expr.mouth; ctx.strokeStyle = m.col; ctx.lineWidth = m.lw || 2.4; ctx.lineCap = 'round';
-    if (m.type === 'smile' || m.type === 'frown') { 
+    if(pose){
+      const mx=pose.sway*.4,my=-53;
+      if(pose.mouthOpen>.18){const open=Math.min(8,2+pose.mouthOpen*5);ctx.fillStyle='#10121c';ctx.strokeStyle=pal.outline;ctx.lineWidth=1.3;ctx.beginPath();ctx.ellipse(mx,my,5+pose.mouthOpen*4,open,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,135,128,.8)';ctx.beginPath();ctx.ellipse(mx,my+open*.53,Math.min(5,open*.7),Math.max(1,open*.2),0,0,Math.PI*2);ctx.fill();}
+      else {ctx.strokeStyle=pal.outline;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx-7,my);ctx.quadraticCurveTo(mx,my+(pose.worry?-4:pose.emotion==='delighted'?7:3),mx+7,my);ctx.stroke();}
+    } else if (m.type === 'smile' || m.type === 'frown') {
         ctx.beginPath(); ctx.arc(0, m.y, m.r, m.a0 * Math.PI, m.a1 * Math.PI); ctx.stroke(); 
     } else if (m.type === 'flat') {
         ctx.beginPath();
@@ -404,7 +415,7 @@ class CelestialBackground {
     ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, width, height);
     const base = realmForLevel(theme);
     const world=skin?{...base,structure:skin.material.structure,accent:skin.material.accent}:base;
-    drawWorldPlanes(ctx, world, this.accumX, this.accumY, t, width, height, skin?.layers);
+    drawWorldPlanes(ctx, world, this.accumX, this.accumY, t, width, height, skin?.layers,skin?.scenery);
 
     // The plasma wall is not painted here. derivePlasmaPresentation owns it. 
 
@@ -542,16 +553,18 @@ export class Renderer {
     }
     // 3. Render High-Fidelity Platforms
     engine.platformManager.platforms.forEach(p => {
-      if (Math.abs(p.y - camY) > height || Math.abs(p.x - camX) > width) return;
+      if (Math.abs(p.y - camY) > height || Math.abs(p.x - camX) > width || engine.adventure?.isCollapsed(p)) return;
 
       const isMorticianMode = engine.state.status === 'DYING';
-      if (engine.state.zyx.currentRow > p.rowIdx) {
+      if (engine.state.zyx.currentRow > p.rowIdx && !(skin && engine.presentation.activation(p,skin)>0)) {
         ctx.globalAlpha = 0.2;
       }
       
       drawPlatform(ctx,p,t,isMorticianMode,engine.targetPlatform,world,skin,skin?engine.presentation.labelAlpha(p.rowIdx,skin):1,skin?engine.presentation.activation(p,skin):0);
       ctx.globalAlpha = 1.0;
+      drawAdventurePlatform(ctx,engine,p);
     });
+    drawAdventureHazard(ctx,engine);
 
     // 4. Draw Zyx Trail Rings
     engine.state.zyx.trail.forEach(tr => {
@@ -625,6 +638,7 @@ export class Renderer {
 
     ctx.restore(); // Restores camera matrix translation and global filters
     ctx.restore(); // Restores shake matrix translation
+    drawAdventureHud(ctx,engine,width);
 
     const plasma = engine.state.wave
       ? derivePlasmaPresentation({
@@ -737,6 +751,7 @@ export class Renderer {
 
   private drawCharacter(ctx:CanvasRenderingContext2D,engine:GameEngine,t:number){
     if(this.skin?.character.asset==='articulated')drawArticulated(ctx,engine.state.zyx,engine.presentation.latestAge,t,this.skin.character);
+    else if(this.skin?.character.asset==='expressive'){const pose=blobPose(engine.state.zyx,engine.state.timeLeft/engine.config.gameplay.turnTimeLimit,engine.presentation,this.skin);ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,engine.presentation.timeMs,engine.state.kilonovaDist,pose);}
     else ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,t,engine.state.kilonovaDist);
   }
   /** Opaque body follows the exact projected physical crest, including when it is above view. */
