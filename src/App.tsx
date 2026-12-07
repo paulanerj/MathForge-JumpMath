@@ -389,7 +389,7 @@ export default function App() {
         value: done?.value ?? null,
         hasNext: ctx.levelIdx + 1 < ctx.playlist.length,
       });
-      if (!reviewMode && !initialConnected) {
+      if (!reviewMode) {
         setProgress((p) => {
           const next = { ...p, lastSession, lastPlayed: Date.now() };
           saveProgress(next);
@@ -1264,7 +1264,7 @@ export default function App() {
                   className="btn-secondary w-full"
                   onClick={() => {
                     if (reviewMode) {
-                      if(initialAdventure||initialWorldPreview){location.href='?';return;}
+                      if(initialAdventure||initialWorldPreview||initialConnected||initialScene){location.href='?';return;}
                       telemetry.recordEvent('REVIEW', 'review_mode_changed', { enabled: false });
                       setReviewMode(false);
                       setReviewList(false);
