@@ -68,11 +68,11 @@ export function blobPose(z:EntityState,remainingRatio:number,track:PresentationT
  else if(!preview&&emotion==='celebrating')face=mix(lib.relieved,lib.celebrating,(clearAge??0)/260);
  // Environmental signals are transient visual reactions; pressure and flight retain priority.
  if(!preview&&!airborne&&!z.falling&&!z.bouncing&&ratio>k.franticAt){
-  const warning=track.eventAge('warning'),shield=track.eventAge('shield'),collect=track.eventAge('collect'),collapse=track.eventAge('collapse'),branch=track.eventAge('branch'),awakening=track.eventAge('awakening');
+  const warning=track.eventAge('warning'),shield=track.eventAge('shield'),collect=track.eventAge('collect'),collapse=track.eventAge('collapse'),branch=track.eventAge('branch'),awakening=track.eventAge('awakening'),sector=track.eventAge('sectorAwakening'),handoff=track.eventAge('handoff');
   const envelope=(age:number|null,duration:number)=>age===null||age>=duration?0:Math.sin(Math.PI*clamp(age/duration));
   const danger=Math.max(envelope(warning,580),envelope(collapse,460));
   if(danger>0)face=mix(face,lib.startled,danger*.72);
-  else if(ratio>k.panicAt){const relief=envelope(shield,640),joy=Math.max(envelope(collect,430),envelope(branch,900),envelope(awakening,1400));face=mix(face,relief>joy?lib.relieved:lib.delighted,Math.max(relief,joy)*.75);}
+  else if(ratio>k.panicAt){const relief=envelope(shield,640),joy=Math.max(envelope(collect,430),envelope(branch,900),envelope(awakening,1400),envelope(sector,1400),envelope(handoff,850));face=mix(face,relief>joy?lib.relieved:lib.delighted,Math.max(relief,joy)*.75);}
  }
  const flying=airborne?Math.sin(progress*Math.PI):0;const motor=airborne?flightMotion(progress):{compress:0,extend:0,settle:0};
  const angle=z.jumping?Math.atan2(z.target.y-z.y,z.target.x-z.x):z.targetAngle??awarenessAngle??(-Math.PI/2+Math.sin(t*.0018)*.8);

@@ -14,7 +14,7 @@ import { Renderer } from './Renderer';
 import { MorticianAPI } from './MorticianAPI';
 import { SoundEngine } from '../audio/SoundEngine';
 import { PersonaController } from './PersonaController';
-import { LEVEL_DATABASE } from './LevelDatabase';
+import { LEVEL_DATABASE, CAMPAIGN_SECTORS } from './LevelDatabase';
 import { MathChallengeEngine } from '../math/MathChallengeEngine';
 import { MathChallenge } from '../math/mathTypes';
 import { ChallengeTrace, CommitmentSource } from '../evidence/challengeTrace';
@@ -82,11 +82,15 @@ export class GameEngine {
   spatialContinuity=false;
   readonly continuity=new WorldContinuity();
   worldOrigin={x:0,y:0};
+  /** Presentation-only scene recentering, from the prior origin to the new anchor. */
+  private previousSceneOrigin:{x:number;y:number}|null=null;
+  sceneOrigin(){const origin=this.previousSceneOrigin;if(!origin)return this.worldOrigin;const u=Math.min(1,this.presentation.timeMs/1400),v=u*u*(3-2*u);return {x:origin.x+(this.worldOrigin.x-origin.x)*v,y:origin.y+(this.worldOrigin.y-origin.y)*v};}
+  sceneProgress(){const local=Math.min(1,this.state.zyx.currentRow/this.WIN_CONDITION);return this.adventure?.variant==='universe'&&this.spatialContinuity?Math.max(local,this.continuity.landmarks.length?1:0):local;}
   /** Only a completed level may open the next anchored route. */
-  prepareContinuation(nextId:string){if(!this.spatialContinuity||this.state.status!=='level_complete')return false;const ok=this.continuity.begin(this.state.schema.id,nextId,this.state.zyx,this.camera);if(ok)this.presentation.signal('awakening');return ok;}
+  prepareContinuation(nextId:string){if(!this.spatialContinuity||this.state.status!=='level_complete')return false;const ok=this.continuity.begin(this.state.schema.id,nextId,this.state.zyx,this.camera);if(ok){this.presentation.signal('awakening');if(this.adventure?.variant==='universe'&&CAMPAIGN_SECTORS.some(s=>s.levels.at(-1)?.id===this.state.schema.id))this.presentation.signal('sectorAwakening');}return ok;}
   readonly restoredWorlds=new Set<string>();
   adventure?:AdventureRuntime;
-  enableAdventure(variant:AdventureVariant='classic',profile?:EncounterProfile){if(this.adventure)return;if(variant==='branching'&&(this.state.zyx.currentRow!==0||this.state.zyx.jumping||this.state.score!==0))throw Error('Branching requires a fresh level');this.adventure=new AdventureRuntime(variant,profile);if(variant==='branching'){this.mathEngine.setRouteAware(true);this.init();}}
+  enableAdventure(variant:AdventureVariant='classic',profile?:EncounterProfile){if(this.adventure)return;if((variant==='branching'||variant==='universe')&&(this.state.zyx.currentRow!==0||this.state.zyx.jumping||this.state.score!==0))throw Error('Branching requires a fresh level');this.adventure=new AdventureRuntime(variant,profile);if(this.adventure.branching){this.mathEngine.setRouteAware(true);this.mathEngine.setDivergentRoutes(variant==='universe');this.init();}}
 
   private visibilityPaused = false;
   private lastPerfReport = 0;
@@ -565,7 +569,7 @@ export class GameEngine {
     if (!challenge) return;
     const option = challenge.options.find((o) => o.id === platform.optionId);
     if (!option?.isCorrect) return;
-    const next = challenge.sequenceStateAfter;
+    const next = this.mathEngine.nextStateForOption(challenge,option.id);
     if (typeof next !== 'number' || !Number.isFinite(next)) return;
     this.travelPreview = this.state.zyx.val;
     this.state.zyx.val = next;
@@ -596,6 +600,7 @@ export class GameEngine {
   }
 
   restart() {
+    this.previousSceneOrigin=null;
     this.continuity.cancel();
     this.onContinuationReady=undefined;
     this.targetPlatform=null;
@@ -773,11 +778,13 @@ export class GameEngine {
     if(this.spatialContinuity&&pending?.nextId===schema.id&&!this.continuity.ready)return;
     const ticket=this.spatialContinuity&&this.state.status==='level_complete'?this.continuity.consume(this.state.schema.id,schema.id):null;
     if(!ticket)this.continuity.reset();
+    const previous=this.sceneOrigin();
     this.worldOrigin=ticket?{...ticket.anchor}:{x:0,y:0};
     this.state.schema = schema;
     this.state.activeLevelId = schema.id;
     this.restart();
     if(ticket){
+      if(this.adventure?.variant==='universe'){this.previousSceneOrigin={...previous};this.presentation.signal('handoff');}
       // Reuse the exact completed support position as the new level's entry support.
       this.camera.x=ticket.camera.x;this.camera.y=ticket.camera.y;this.frameDecision();
     }
@@ -1033,6 +1040,7 @@ export class GameEngine {
   handleLanding() {
     if (!this.targetPlatform) return;
     let isCorrect = this.targetPlatform.isCorrect;
+    let regenerate=false;
     const nextZyxVal = this.targetPlatform.nextZyxVal;
     const pending = this.challengeTrace.pending;
     const hintActive = pending?.hintActive ?? this.hintActive();
@@ -1042,6 +1050,8 @@ export class GameEngine {
     if (this.targetPlatform.challengeId && this.targetPlatform.optionId) {
       const result = this.mathEngine.resolveAnswer(this.targetPlatform.challengeId, this.targetPlatform.optionId);
       isCorrect = result.correct;
+      const resolved=this.mathEngine.getChallenge(this.targetPlatform.challengeId);
+      regenerate=this.adventure?.variant==='universe'&&result.correct&&!!resolved&&resolved.sequenceStateAfter!==this.mathEngine.getCommittedState();
       this.challengeTrace.noteAttempt({
         challengeId: this.targetPlatform.challengeId,
         rowIdx: this.targetPlatform.rowIdx,
@@ -1102,15 +1112,20 @@ export class GameEngine {
       if (typeof committed === 'number') this.state.zyx.val = committed;
       else if (nextZyxVal !== undefined) this.state.zyx.val = nextZyxVal;
       const nextRowIdx = this.platformManager.rowCursor;
-      const nextChallenge = this.mathEngine.generateChallengeForRow(this.state.schema, nextRowIdx);
-      this.platformManager.spawnRow(
-        nextRowIdx,
-        this.state.schema.progressionVector,
-        nextChallenge.options,
-        nextChallenge.id,
-        nextChallenge.sequenceStateAfter as number
-      );
-      this.noteSpawned(nextChallenge, nextRowIdx, 'after-resolve');
+      if(regenerate){
+        // No previously displayed speculative answer survives a divergent commitment.
+        const row=this.state.zyx.currentRow;
+        this.platformManager.platforms=this.platformManager.platforms.filter(p=>p.rowIdx<=row);
+        this.platformManager.rowCursor=row+1;
+        for(const item of this.mathEngine.regenerateAfterCommit(this.state.schema,nextRowIdx)){
+          this.platformManager.spawnRow(item.rowIdx,this.state.schema.progressionVector,item.challenge.options,item.challenge.id,item.challenge.sequenceStateAfter as number);
+          this.noteSpawned(item.challenge,item.rowIdx,'after-resolve');
+        }
+      }else{
+        const nextChallenge = this.mathEngine.generateChallengeForRow(this.state.schema, nextRowIdx);
+        this.platformManager.spawnRow(nextRowIdx,this.state.schema.progressionVector,nextChallenge.options,nextChallenge.id,nextChallenge.sequenceStateAfter as number);
+        this.noteSpawned(nextChallenge, nextRowIdx, 'after-resolve');
+      }
       this.captureSafePose();
     } else {
       this.presentation.signal('wrong');

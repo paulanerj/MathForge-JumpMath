@@ -32,6 +32,24 @@ function sequenceContextKey(schema: LevelSchema): string {
  */
 export class MathChallengeEngine {
   private routeAware=false;
+  private divergentRoutes=false;
+  setDivergentRoutes(enabled:boolean){this.divergentRoutes=enabled;}
+  /** The chosen lane determines the next operand only in experimental SUM_TO branches. */
+  nextStateForOption(challenge:MathChallenge,optionId:string):unknown {
+    const lane=challenge.options.findIndex(o=>o.id===optionId);
+    const target=challenge.metadata?.target,row=challenge.metadata?.rowIdx;
+    if(this.divergentRoutes&&challenge.modeId==='SUM_TO'&&typeof target==='number'&&Number.isSafeInteger(target)&&target>=4&&typeof row==='number'&&lane>=0&&challenge.options[lane].route){
+      const tier=(row+lane)%3;return 1+Math.floor((target-2)*tier/2);
+    }
+    return challenge.sequenceStateAfter;
+  }
+  /** Discard speculative rows after a committed branch, never committed history. */
+  regenerateAfterCommit(schema:LevelSchema,throughRow:number){
+    for(const [row,c] of this.challengesByRow)if(row>this.committedRow){this.challengesByRow.delete(row);this.activeChallenges.delete(c.id);this.challengeRowMap.delete(c.id);}
+    this.lookaheadSequenceState=this.committedSequenceState;this.lookaheadContextKey=sequenceContextKey(schema);this.sessionExhausted=false;
+    const rows:{rowIdx:number;challenge:MathChallenge}[]=[];
+    for(let row=this.committedRow+1;row<=throughRow;row++){const challenge=this.generateChallengeForRow(schema,row);rows.push({rowIdx:row,challenge});if(challenge.exhausted)break;}return rows;
+  }
   /** Must be set before session initialization. */
   setRouteAware(enabled:boolean){this.routeAware=enabled;}
   private registry: MathModeRegistry;
@@ -269,7 +287,7 @@ export class MathChallengeEngine {
     }
 
     // Commit learner state exactly once
-    this.committedSequenceState = challenge.sequenceStateAfter;
+    this.committedSequenceState = this.nextStateForOption(challenge,selectedOptionId);
     this.committedRow = challengeRow ?? expectedRow;
     this.resolvedChallenges.add(challengeId);
     this.cachedResults.set(challengeId, result);

@@ -12,6 +12,6 @@ export function validateEncounter(value:unknown):EncounterProfile {
 
 export const ENCOUNTER_PREVIEW_KEY='jumpmath-encounter-preview-v1';
 export function encounterPreviewFromSearch(search:string,storage?:Pick<Storage,'getItem'>):EncounterProfile|undefined{
- const q=new URLSearchParams(search);if(q.get('reviewMode')!=='1'||q.get('worldPreview')!=='1'||q.get('adventure')!=='5')return;
+ const q=new URLSearchParams(search);if(q.get('reviewMode')!=='1'||q.get('worldPreview')!=='1'||!['5','6'].includes(q.get('adventure')??''))return;
  try{const raw=storage?.getItem(ENCOUNTER_PREVIEW_KEY);return raw&&raw.length<=4096?validateEncounter(JSON.parse(raw)):undefined;}catch{return;}
 }

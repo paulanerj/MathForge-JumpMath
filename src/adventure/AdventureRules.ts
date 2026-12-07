@@ -5,10 +5,10 @@ import type {Platform} from '../types';
 export const ADVENTURE_RULES=Object.freeze({breakawaySeconds:5,moveAmplitude:12,movePeriod:3.2,orbiterPeriod:3.6,orbiterRadius:19,shieldCost:3});
 export type AdventureFailure='collapse'|'orbiter';
 export type PlatformBehavior='stable'|'breakaway'|'moving'|'temporary'|'fading'|'spring';
-export type AdventureVariant='classic'|'living'|'world'|'expedition'|'branching';
+export type AdventureVariant='classic'|'living'|'world'|'expedition'|'branching'|'universe';
 export type HunterPath='ellipse'|'figure-eight'|'patrol'|'sweep';
 export function behavior(row:number):PlatformBehavior{return row<=0?'stable':row%3===1?'breakaway':row%3===2?'moving':'stable';}
-export function adventureVariantFromSearch(search:string):AdventureVariant|undefined{const q=new URLSearchParams(search);if(q.get('reviewMode')!=='1')return;return q.get('adventure')==='1'?'classic':q.get('adventure')==='2'?'living':q.get('adventure')==='3'?'world':q.get('adventure')==='4'?'expedition':q.get('adventure')==='5'?'branching':undefined;}
+export function adventureVariantFromSearch(search:string):AdventureVariant|undefined{const q=new URLSearchParams(search);if(q.get('reviewMode')!=='1')return;return q.get('adventure')==='1'?'classic':q.get('adventure')==='2'?'living':q.get('adventure')==='3'?'world':q.get('adventure')==='4'?'expedition':q.get('adventure')==='5'?'branching':q.get('adventure')==='6'?'universe':undefined;}
 export function adventureFromSearch(search:string){return adventureVariantFromSearch(search)!==undefined;}
 /** All positions and clocks are in world units, not presentation units. */
 export function hunterPosition(path:HunterPath,phase:number){
@@ -27,8 +27,8 @@ export class AdventureRuntime {
  constructor(readonly variant:AdventureVariant='classic',profile:EncounterProfile=defaultEncounter()){this.encounter=Object.freeze(validateEncounter(profile));}
  get living(){return this.variant!=='classic';}
  get world(){return this.variant==='world'||this.expedition;}
- get expedition(){return this.variant==='expedition'||this.variant==='branching';}
- get branching(){return this.variant==='branching';}
+ get expedition(){return this.variant==='expedition'||this.branching;}
+ get branching(){return this.variant==='branching'||this.variant==='universe';}
  supportKind(p:Platform):PlatformBehavior{return this.branching&&p.route?.supportSeconds?'temporary':this.platformBehavior(p.rowIdx);}
  platformBehavior(row:number):PlatformBehavior{return this.world&&row>0?(row%9===6?'spring':row%9===7?'fading':row%6===4?'temporary':behavior(row)):behavior(row);}
  reset(){this.time=0;this.energy=0;this.chain=0;this.chainRewards=0;this.routeGems=0;this.fluency=.5;this.manualShieldUses=0;this.timeBoostUses=0;this.flightGem=false;this.flightBonus=false;this.springSupport=false;this.flightSpring=false;this.secondaryDisabled=false;this.boostUsed=false;this.launchRatio=1;this.supportBase=ADVENTURE_RULES.breakawaySeconds;this.shieldHits=0;this.failures=0;this.failure=null;this.stabilizerUses=0;this.collected=0;this.standingSince=0;this.supportId=null;this.origins.clear();this.locked.clear();this.earned.clear();this.rowStart=0;this.hazardDisabled=false;this.checkedRow=-1;this.shieldUntil=0;this.supportBonus=0;this.stabilized=false;this.warningSent=false;this.lastCue=null;}
@@ -74,14 +74,58 @@ export class AdventureRuntime {
   const row=e.platformManager.platforms.filter(p=>p.rowIdx===next);if(row.length!==3)return null;
   const cx=row.reduce((s,p)=>s+p.x,0)/3,cy=row.reduce((s,p)=>s+p.y,0)/3;
   const phase=(at-this.rowStart)/this.hunterPeriod(next)*Math.PI*2,kind=path??this.hunterPath(next),offset=hunterPosition(kind,phase);
-  return {x:cx+offset.x,y:cy+offset.y,r:ADVENTURE_RULES.orbiterRadius,path:kind};
+  // Living Universe sweepers expand and contract on the shared path clock.
+  // The renderer, contact check and predictor consume the identical radius.
+  const r=this.variant==='universe'&&kind==='sweep'?15+4*Math.sin(phase*2):ADVENTURE_RULES.orbiterRadius;
+  return {x:cx+offset.x,y:cy+offset.y,r,path:kind};
  }
  /** Second late-route hunter uses the same authoritative clock. Fairness and contact
   * both consume this list, not a separate visual-only approximation. */
  hazards(e:GameEngine,at=this.time){const first=this.orbiter(e,at);if(!first)return [];const row=e.state.zyx.currentRow+1;if(!this.world||this.secondaryDisabled||row<6||this.fluency<.55||(this.branching&&!this.encounter.double))return [first];
-  const second=this.orbiter(e,at+this.hunterPeriod(row)*.5,this.branching&&this.encounter.secondary!=='campaign'?this.encounter.secondary:undefined);return second?[first,{...second,r:14}]:[first];}
+  const second=this.orbiter(e,at+this.hunterPeriod(row)*.5,this.branching&&this.encounter.secondary!=='campaign'?this.encounter.secondary:undefined);return second?[first,{...second,r:this.variant==='universe'?second.r*14/ADVENTURE_RULES.orbiterRadius:14}]:[first];}
  /** Authoritative comparison observation, including latent state that can affect later flight. */
  observation(){return {variant:this.variant,encounter:this.encounter,time:this.time,energy:this.energy,chain:this.chain,chainRewards:this.chainRewards,routeGems:this.routeGems,fluency:this.fluency,manualShieldUses:this.manualShieldUses,timeBoostUses:this.timeBoostUses,shieldHits:this.shieldHits,failures:this.failures,failure:this.failure,stabilizerUses:this.stabilizerUses,collected:this.collected,standingSince:this.standingSince,supportId:this.supportId,origins:[...this.origins],locked:[...this.locked],earned:[...this.earned],rowStart:this.rowStart,hazardDisabled:this.hazardDisabled,checkedRow:this.checkedRow,shieldUntil:this.shieldUntil,supportBonus:this.supportBonus,supportBase:this.supportBase,springSupport:this.springSupport,flightSpring:this.flightSpring,secondaryDisabled:this.secondaryDisabled,flightGem:this.flightGem,flightBonus:this.flightBonus,boostUsed:this.boostUsed,launchRatio:this.launchRatio,stabilized:this.stabilized,warningSent:this.warningSent,lastCue:this.lastCue};}
+ /** Allocation-free comparison of the same latent fields as observation(). */
+ sameState(other:AdventureRuntime):boolean {
+  if(this.variant!==other.variant||
+   this.time!==other.time||
+   this.energy!==other.energy||
+   this.chain!==other.chain||
+   this.chainRewards!==other.chainRewards||
+   this.routeGems!==other.routeGems||
+   this.fluency!==other.fluency||
+   this.manualShieldUses!==other.manualShieldUses||
+   this.timeBoostUses!==other.timeBoostUses||
+   this.shieldHits!==other.shieldHits||
+   this.failures!==other.failures||
+   this.failure!==other.failure||
+   this.stabilizerUses!==other.stabilizerUses||
+   this.collected!==other.collected||
+   this.standingSince!==other.standingSince||
+   this.supportId!==other.supportId||
+   this.rowStart!==other.rowStart||
+   this.hazardDisabled!==other.hazardDisabled||
+   this.checkedRow!==other.checkedRow||
+   this.shieldUntil!==other.shieldUntil||
+   this.supportBonus!==other.supportBonus||
+   this.supportBase!==other.supportBase||
+   this.springSupport!==other.springSupport||
+   this.flightSpring!==other.flightSpring||
+   this.secondaryDisabled!==other.secondaryDisabled||
+   this.flightGem!==other.flightGem||
+   this.flightBonus!==other.flightBonus||
+   this.boostUsed!==other.boostUsed||
+   this.launchRatio!==other.launchRatio||
+   this.stabilized!==other.stabilized||
+   this.warningSent!==other.warningSent||
+   this.lastCue!==other.lastCue)return false;
+  const a=this.encounter,b=other.encounter;if(a.schema!==b.schema||a.primary!==b.primary||a.secondary!==b.secondary||a.pace!==b.pace||a.double!==b.double)return false;
+  if(this.origins.size!==other.origins.size||this.locked.size!==other.locked.size||this.earned.size!==other.earned.size)return false;
+  const origins=other.origins.entries();for(const [id,v] of this.origins){const q=origins.next().value;if(!q||q[0]!==id||q[1].x!==v.x||q[1].y!==v.y)return false;}
+  const locked=other.locked.values();for(const id of this.locked)if(locked.next().value!==id)return false;
+  const earned=other.earned.values();for(const id of this.earned)if(earned.next().value!==id)return false;
+  return true;
+ }
  /** Exact same movement formula for rendered platforms and predictor. */
  private position(e:GameEngine,p:Platform,at:number){const pv=e.state.schema.progressionVector,mag=Math.hypot(pv.x,pv.y)||1;const base=this.origins.get(p.id)??p;
   const offset=Math.sin(at*Math.PI*2/ADVENTURE_RULES.movePeriod)*ADVENTURE_RULES.moveAmplitude;

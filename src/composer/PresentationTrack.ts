@@ -2,13 +2,18 @@ import type {ExpressionEvent} from './ExpressionTimeline';
 import type { Platform } from '../types';
 import type { WorldConfig } from './WorldConfig';
 /** A bounded presentation ledger of confirmed landings. It never influences math or collisions. */
-export type EnvironmentalReaction='warning'|'collect'|'shield'|'collapse'|'branch'|'awakening';
+export type EnvironmentalReaction='warning'|'collect'|'shield'|'collapse'|'branch'|'awakening'|'sectorAwakening'|'handoff';
+export type PresentationEvent=ExpressionEvent|'celebrate'|EnvironmentalReaction;
+export interface TimelineCue {sequence:number;event:PresentationEvent;atMs:number}
+
 export class PresentationTrack {
-  timeMs=0;private events=new Map<ExpressionEvent|'celebrate'|EnvironmentalReaction,number>();private landed=new Map<number,{id:string;x:number;y:number;at:number}>();
+  timeMs=0;private events=new Map<PresentationEvent,number>();private journal:TimelineCue[]=[];private serial=0;
+  /** Bounded chronological event stream for studio inspection; no game authority. */
+  recentEvents(){return this.journal.map(e=>({...e}));}private landed=new Map<number,{id:string;x:number;y:number;at:number}>();
   advance(dt:number){if(Number.isFinite(dt)&&dt>0)this.timeMs+=dt*1000;}
-  reset(){this.timeMs=0;this.landed.clear();this.events.clear();}
-  signal(event:ExpressionEvent|'celebrate'|EnvironmentalReaction){this.events.set(event,this.timeMs);}
-  eventAge(event:ExpressionEvent|'celebrate'|EnvironmentalReaction){const at=this.events.get(event);return at===undefined?null:Math.max(0,this.timeMs-at);}
+  reset(){this.timeMs=0;this.landed.clear();this.events.clear();this.journal=[];this.serial=0;}
+  signal(event:PresentationEvent){this.events.set(event,this.timeMs);this.journal.push({sequence:++this.serial,event,atMs:this.timeMs});if(this.journal.length>128)this.journal.shift();}
+  eventAge(event:PresentationEvent){const at=this.events.get(event);return at===undefined?null:Math.max(0,this.timeMs-at);}
   commit(p:Platform){this.signal('land');this.landed.set(p.rowIdx,{id:p.id,x:p.x,y:p.y,at:this.timeMs});while(this.landed.size>64)this.landed.delete(this.landed.keys().next().value!);}
   restoreAnchor(p:Platform){this.landed.set(p.rowIdx,{id:p.id,x:p.x,y:p.y,at:this.timeMs-10_000});}
   age(row:number){const event=this.landed.get(row);return event?Math.max(0,this.timeMs-event.at):null;}

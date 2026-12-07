@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-07 Continuous Numerix Adventure R1",
-  "status": "Isolated candidate; standard remote build and regression qualification recorded separately. No production promotion.",
+  "candidate": "JM-AUTO-08 Mathematical Living Universe R1",
+  "status": "Isolated candidate; exact remote build and regression status recorded separately. No production promotion.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_07.md",
+  "report": "docs/JM_AUTO_08.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -38,7 +38,8 @@
     "canopy": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=canopy",
     "illustratedObservatory": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=observatory",
     "branchingContinuity": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=5&connected=2&scene=archive",
-    "archive": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=archive"
+    "archive": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=archive",
+    "livingUniverse": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=archive"
   },
-  "parentCandidate": "15998f9953de5004467b74aabddba132acaf6b2f"
+  "parentCandidate": "72f2cd06eebac074e8260fc98566c86ff59dd07f"
 }

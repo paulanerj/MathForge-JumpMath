@@ -558,7 +558,8 @@ export class Renderer {
     const world=skin?{...baseWorld,structure:skin.material.structure,accent:skin.material.accent}:baseWorld;
     const gap = engine.state.wave ? engine.state.wave.y - engine.state.zyx.y : 9999;
     drawSignature(ctx, world, t, width, height, gap < this.config.wave.warningDistance);
-    this.sceneRenderer.draw(ctx,camX-engine.worldOrigin.x,camY-engine.worldOrigin.y,Math.min(1,engine.state.zyx.currentRow/engine.WIN_CONDITION),t);
+    const sceneOrigin=engine.sceneOrigin();
+    this.sceneRenderer.draw(ctx,camX-sceneOrigin.x,camY-sceneOrigin.y,engine.sceneProgress(),t);
 
     // Restored levels illuminate the next environment without changing world geometry.
     if(engine.connectedJourney){
@@ -591,6 +592,10 @@ export class Renderer {
         const phase=pending?.levelId===m.levelId?Math.min(1,pending.elapsed/1.1):1;
         ctx.save();ctx.translate(m.anchor.x,m.anchor.y);ctx.strokeStyle=skin?.reaction.energyColor??'#91dfda';ctx.globalAlpha=.22+.5*phase;ctx.lineWidth=2;
         for(let side of [-1,1]){ctx.beginPath();ctx.moveTo(side*56,12);ctx.lineTo(side*56,-60*phase);ctx.quadraticCurveTo(side*52,-91*phase,side*27,-105*phase);ctx.stroke();ctx.beginPath();ctx.arc(side*56,-60*phase,4+4*phase,0,Math.PI*2);ctx.stroke();}
+        if(engine.adventure?.variant==='universe'&&pending?.levelId===m.levelId&&engine.presentation.eventAge('sectorAwakening')!==null){
+          ctx.globalAlpha=.35*phase;ctx.lineWidth=1.5;
+          for(let ring=1;ring<=3;ring++){ctx.beginPath();ctx.ellipse(0,-100*phase,25+ring*35*phase,14+ring*18*phase,0,0,Math.PI*2);ctx.stroke();}
+        }
         ctx.restore();}
     }
     // 3. Render High-Fidelity Platforms
@@ -604,7 +609,11 @@ export class Renderer {
       }
       
       ctx.globalAlpha*=engine.adventure?.supportOpacity(p)??1;
-      drawPlatform(ctx,p,t,isMorticianMode,engine.targetPlatform,world,skin,skin?engine.presentation.labelAlpha(p.rowIdx,skin):1,skin?engine.presentation.activation(p,skin):0);
+      // In the divergent mode, answers beyond a pending choice are speculative.
+      const activeRow=engine.state.zyx.currentRow+1;
+      const pendingBranch=engine.adventure?.variant==='universe'&&engine.mathEngine.getChallengeForRow(activeRow)?.modeId==='SUM_TO'&&activeRow%3===2;
+      const labelAlpha=pendingBranch&&p.rowIdx>activeRow?0:skin?engine.presentation.labelAlpha(p.rowIdx,skin):1;
+      drawPlatform(ctx,p,t,isMorticianMode,engine.targetPlatform,world,skin,labelAlpha,skin?engine.presentation.activation(p,skin):0);
       ctx.globalAlpha = 1.0;
       drawAdventurePlatform(ctx,engine,p);
     });

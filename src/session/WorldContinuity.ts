@@ -8,6 +8,8 @@ const valid=(p:Vector2D)=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p
 export class WorldContinuity {
  private ticket:ContinuationTicket|null=null;
  private history:WorldLandmark[]=[];
+ sameState(other:WorldContinuity){const a=this.ticket,b=other.ticket;if(!!a!==!!b||a&&b&&(a.levelId!==b.levelId||a.nextId!==b.nextId||a.elapsed!==b.elapsed||a.anchor.x!==b.anchor.x||a.anchor.y!==b.anchor.y||a.camera.x!==b.camera.x||a.camera.y!==b.camera.y))return false;return this.history.length===other.history.length&&this.history.every((m,i)=>{const n=other.history[i];return m.levelId===n.levelId&&m.anchor.x===n.anchor.x&&m.anchor.y===n.anchor.y;});}
+
  get pending(){return this.ticket?{...this.ticket,anchor:point(this.ticket.anchor),camera:point(this.ticket.camera)}:null;}
  get landmarks(){return this.history.map(l=>({...l,anchor:point(l.anchor)}));}
  begin(from:string,to:string,anchor:Vector2D,camera:Vector2D){
