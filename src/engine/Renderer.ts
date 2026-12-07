@@ -11,7 +11,7 @@ import { SeedableMathRng } from '../math/MathRng';
 import { GameEngine } from './GameEngine';
 import { ZyxConfig, DEFAULT_ZYX_CONFIG, getVisualCalibration } from '../config';
 import { realmForLevel, type RealmSpec } from '../visual/realms';
-import { drawSignature, drawWorldPlanes, drawExtraLayers, tracePlatform } from '../visual/worldDraw';
+import { drawSignature, drawWorldPlanes, drawExtraLayers, releaseWorldRasterCache, tracePlatform } from '../visual/worldDraw';
 import { PLATFORM_HALF_WIDTH, PLATFORM_LABEL_BACKING, PLATFORM_OUTLINE_WIDTH, PLATFORM_RING_CENTER } from './PlatformShape';
 import { derivePlasmaPresentation, PLASMA_PRESENTATION, PlasmaPresentation } from './plasmaPresentation';
 
@@ -518,6 +518,8 @@ export class Renderer {
   lastPlasma: PlasmaPresentationFrame | null = null;
   private skin?:WorldConfig;
   private sceneRenderer=new SceneRenderer();
+  sceneResourceCounts(){return this.sceneRenderer.resourceCounts();}
+  dispose(ctx:CanvasRenderingContext2D){this.sceneRenderer.set(undefined);releaseWorldRasterCache(ctx);this.expressionPreview=undefined;this.lastWorldProjection=null;}
   setScenePackage(scene?:ScenePackage){this.sceneRenderer.set(scene);}
   private expressionPreview?:ExpressionPreview;
   setExpressionPreview(value?:ExpressionPreview){this.expressionPreview=value;}
@@ -559,7 +561,13 @@ export class Renderer {
     const gap = engine.state.wave ? engine.state.wave.y - engine.state.zyx.y : 9999;
     drawSignature(ctx, world, t, width, height, gap < this.config.wave.warningDistance);
     const sceneOrigin=engine.sceneOrigin();
-    this.sceneRenderer.draw(ctx,camX-sceneOrigin.x,camY-sceneOrigin.y,engine.sceneProgress(),t);
+    const sceneProgress=engine.sceneProgress(),landAge=engine.presentation.latestAge;
+    const scenePhase=landAge===null?1:Math.min(1,landAge/480);
+    // Ease the new committed segment only; retained completed scenery never dims.
+    const localProgress=engine.state.zyx.currentRow/engine.WIN_CONDITION;
+    const retained=sceneProgress>localProgress+1e-8||(engine.adventure?.variant==='universe'&&engine.spatialContinuity&&engine.continuity.hasLandmarks);
+    const illumination=skin&&!retained&&landAge!==null?Math.max(0,sceneProgress-(1-scenePhase*scenePhase*(3-2*scenePhase))/engine.WIN_CONDITION):sceneProgress;
+    this.sceneRenderer.draw(ctx,camX-sceneOrigin.x,camY-sceneOrigin.y,illumination,t);
 
     // Restored levels illuminate the next environment without changing world geometry.
     if(engine.connectedJourney){
@@ -598,7 +606,7 @@ export class Renderer {
           const u=Math.min(1,pending.elapsed/1.4),bloom=Math.sin(Math.PI*u);
           ctx.globalAlpha=.45*bloom;ctx.shadowColor=skin.reaction.energyColor;ctx.shadowBlur=16*bloom;ctx.lineWidth=2;
           for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*48,0);ctx.bezierCurveTo(side*75,-20,side*85,-65*u,side*65,-150*u);ctx.stroke();}
-          for(let i=0;i<3;i++){const r=26+u*(36+i*24);ctx.beginPath();ctx.ellipse(0,-10-u*60,r,r*.24,0,0,Math.PI*2);ctx.stroke();}ctx.shadowBlur=0;
+          for(let i=0;i<3;i++){const v=Math.max(0,Math.min(1,(u-i*.13)/(1-i*.13)));const r=26+v*(36+i*24);ctx.globalAlpha=.48*Math.sin(Math.PI*v);ctx.beginPath();ctx.ellipse(0,-10-v*60,r,r*.24,0,0,Math.PI*2);ctx.stroke();}ctx.shadowBlur=0;
         }
         if(engine.adventure?.variant==='universe'&&pending?.levelId===m.levelId&&engine.presentation.eventAge('sectorAwakening')!==null){
           ctx.globalAlpha=.35*phase;ctx.lineWidth=1.5;
@@ -826,7 +834,8 @@ export class Renderer {
       const point=pose.frantic&&(!this.expressionPreview||this.expressionPreview.threat)?navigationAngle(this.expressionPreview?.threat??threat,true):undefined;
       // Facial expression and gesture convey hesitation without a speech bubble covering answers.
       const bark=undefined;
-      ZYX.draw(ctx,{...z,targetAngle:point,bark},mood,this.expressionPreview?.timeMs??engine.presentation.timeMs,engine.heat>.35?0:100,pose);
+      const rehearsal=this.expressionPreview?.behavior!==undefined;
+      ZYX.draw(ctx,{...z,...(rehearsal?{sx:1,sy:1,rot:0}:{}),targetAngle:point,bark},mood,this.expressionPreview?.timeMs??engine.presentation.timeMs,!rehearsal&&engine.heat>.35?0:100,pose);
     }
     else ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,t,engine.state.kilonovaDist);
   }

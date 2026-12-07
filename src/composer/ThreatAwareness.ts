@@ -2,7 +2,7 @@ import type {GameEngine} from '../engine/GameEngine';
 
 /** Presentation authority: the arithmetic clock is intentionally not a physical threat.
  * All distances are world coordinates; no camera or painted crest is involved. */
-export interface ThreatAwareness {ratio:number;source:'none'|'plasma'|'support';seconds:number;idleSeconds:number;direction?:number;hintDirection?:number}
+export interface ThreatAwareness {ratio:number;source:'none'|'plasma'|'support';seconds:number;idleSeconds:number;direction?:number;hintDirection?:number;airborneHazard?:{clearance:number;angle:number}}
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 export function physicalUrgency(e:GameEngine,horizon=5) {
  const z=e.state.zyx,w=e.state.wave,a=e.adventure;
@@ -20,7 +20,10 @@ export function threatAwareness(e:GameEngine,horizon=5):ThreatAwareness {
  let direction:number|undefined;
  if(stationary){let x=0,y=0,n=0;for(const platform of e.platformManager.platforms){if(platform.rowIdx===z.currentRow+1&&!platform.shattered){x+=platform.x;y+=platform.y;n++;}}if(n)direction=Math.atan2(y/n-z.y,x/n-z.x);}
  const idleAge=Math.min(e.presentation.eventAge('land')??e.presentation.timeMs,e.presentation.eventAge('recover')??Infinity,e.presentation.eventAge('launch')??Infinity);
- return {ratio,source,seconds,idleSeconds:stationary?Math.max(0,idleAge/1000):0,direction,
+ // Hunters only collide during flight. Nearby stationary hunters must not create false urgency.
+ let airborneHazard:ThreatAwareness['airborneHazard'];const a=e.adventure;
+ if(e.state.status==='playing'&&z.jumping&&a&&!a.shieldActive&&a.energy<3){for(const h of a.hazards(e)){const dx=h.x-z.x,dy=h.y-(z.y-44),clearance=Math.hypot(dx,dy)-h.r-23;if(clearance<=32&&(!airborneHazard||clearance<airborneHazard.clearance))airborneHazard={clearance,angle:Math.atan2(dy,dx)};}}
+ return {ratio,source,seconds,airborneHazard,idleSeconds:stationary?Math.max(0,idleAge/1000):0,direction,
   // Existing hint authorization remains necessary. No early answer disclosure.
   hintDirection:stationary?z.targetAngle:undefined};
 }

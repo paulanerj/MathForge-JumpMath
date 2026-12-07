@@ -1,0 +1,17 @@
+# JM-AUTO-10 — Character Intelligence & Living World Choreography R1
+
+Parent: b9921477eafa7822220c87493b569dd1c4603b53 (AUTO-09). Parent tree 33f3401607858959db35230b8cf0bc4812012755 verified from recovered archive. Isolated candidate, not an accepted production promotion.
+
+## Implemented
+- Deterministic presentation-only BehaviorDirector; ten authored sequences, editable fixed-graph timing and regional motion, independent rehearsal. Simulation-time events and physical threats arbitrate priority. Most recent eligible event supersedes stale reactions. Frantic pointing remains limited to imminent physical danger; no answer disclosure beyond the existing hint authority. Original math timer, wave, physics and original skin unchanged.
+- Bounded setback memory (last eight wrong/collapse timestamps, decaying weight capped at three), reaction modulation following repeated setbacks, head/waist/base phased curves and blended faces. No gameplay reward or collision modification.
+- Airborne hunter proximity uses actual hazard geometry and protection availability; stationary hunters do not cause false urgency. Pure presentation; not a future-contact prediction or a new damage rule.
+- Staggered reconstruction debris and architectural awakening; eased incremental scene illumination; hunter ornament motion responds to proximity. Existing art, platforms and committed path rules retained.
+- Composer behavior selector, common scrub, same-sequence comparison and seven validated properties; additive migration, patch and preset support. Topology is fixed, not arbitrary executable behavior graphs. Independent rehearsal ignores live deformation and pressure.
+- Arithmetic workload audit: operator, negative operands, magnitude digits, unit regrouping and next complement. Studio-only, never shown as answer guidance in gameplay. Provisional descriptive metrics, not learner calibration. No change to route generator.
+- Revised opt-in introductory messages; no final five-minute experience certification.
+- Explicit renderer scene/raster cache release at engine disposal. Same-context browser lifecycle harness checks owned assets before/after disposal.
+
+## Evidence and limits
+New suite: 80 renderer samples; all 30 levels with normally advancing Plasma, two natural support collapses per level (60 reformations, zero Plasma-first deaths for these fixtures), exact support/value/score/energy and next mathematical commitment; controlled competing physical threats and protected/unprotected hunter awareness; 540 route workload observations (13 negative operands, 98 unit regrouping). Not exhaustive combinations or actual child playtesting. Existing protected oracle 26/26, 29 hashes unchanged. All 25 non-React standard suites plus the separate oracle ran in offline TS-transpile harness; standard React/lint/build gates are independently required on Vercel.
+Chromium browser core: one/two/four engines at 390x844 DPR3, 320x640 DPR2, 1024x768 DPR1; 10/3/3 touch landings, one anchored handoff, rehearsal invariance; eight repeated lifecycles on one page with authored scene installed (1800 ticks each). All seven image/source/path records cleared at each disposal. Post-GC heap 3,957,620 to 4,124,984 bytes (+4.23%), 33 DOM nodes each; no claim of leak-free operation or mobile FPS. Further retained-object and physical-device testing needed. Browser checks ran before the final neutral-rehearsal correction; final correction tested headlessly and through remote React suite if build passes. No physical-device acceptance.

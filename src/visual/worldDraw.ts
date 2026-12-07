@@ -193,6 +193,7 @@ export function tracePlatform(ctx: CanvasRenderingContext2D, x: number, y: numbe
 import {orderedLayers} from '../composer/LayerAssets';
 const rasterCache=new WeakMap<CanvasRenderingContext2D,{world:WorldConfig;images:Map<string,HTMLImageElement>}>();
 const layerPlans=new WeakMap<WorldConfig,{layers:ReturnType<typeof orderedLayers>;used:Set<string>}>();
+export function releaseWorldRasterCache(ctx:CanvasRenderingContext2D){rasterCache.delete(ctx);}
 export function drawExtraLayers(ctx:CanvasRenderingContext2D,world:WorldConfig,ax:number,ay:number,t:number,w:number,h:number){
  let plan=layerPlans.get(world);if(!plan){const layers=orderedLayers(world.extraLayers);plan={layers,used:new Set(layers.filter(l=>l.asset==='png'&&l.png).map(l=>l.png))};layerPlans.set(world,plan);}
  const {layers,used}=plan;if(!layers.length)return;

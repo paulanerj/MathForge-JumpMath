@@ -27,6 +27,7 @@ export async function readSceneRaster(file:File){if(file.size>MAX_ASSET)throw Er
 /** Cached topology and per-renderer decoded images. Group transforms compose recursively. */
 export class SceneRenderer {
  private sources=new Map<string,string>();private images=new Map<string,HTMLImageElement>();private paths:SceneNode[][]=[];
+ resourceCounts(){return {images:this.images.size,sources:this.sources.size,paths:this.paths.length};}
  set(value:ScenePackage|undefined){
   const scene=value?validateScene(value):emptyScene(),previous=this.images,previousSources=this.sources;
   this.images=new Map();this.sources=new Map();this.paths=[];

@@ -26,7 +26,7 @@ export function drawAdventureHazard(ctx:CanvasRenderingContext2D,e:GameEngine){c
  for(const o of a.hazards(e)){const art=HUNTER_ART[o.path];const gaze=Math.atan2(e.state.zyx.y-44-o.y,e.state.zyx.x-o.x);ctx.save();ctx.translate(o.x,o.y);ctx.scale(o.r/19,o.r/19);ctx.fillStyle=art.body;ctx.strokeStyle=art.edge;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,19,19*art.aspect,0,0,Math.PI*2);ctx.fill();ctx.stroke();
  if(a.variant==='universe'){
   // Each inhabitant has a distinct material and silhouette; all are presentation-only.
-  ctx.save();ctx.strokeStyle=art.edge;ctx.lineWidth=1.4;const pulse=Math.sin(a.time*7);
+  ctx.save();ctx.strokeStyle=art.edge;ctx.lineWidth=1.4;const proximity=Math.max(0,1-Math.hypot(e.state.zyx.x-o.x,e.state.zyx.y-44-o.y)/150);const pulse=Math.sin(a.time*(5+proximity*6));
   if(o.path==='ellipse'){ctx.globalAlpha=.65;ctx.beginPath();ctx.ellipse(0,0,14,7+2*pulse,0,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(0,-11,3,0,Math.PI*2);ctx.fillStyle=art.edge;ctx.fill();}
   else if(o.path==='figure-eight'){ctx.fillStyle=art.edge;ctx.globalAlpha=.65;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*13,1);ctx.quadraticCurveTo(side*(24+2*pulse),-19,side*9,-10);ctx.closePath();ctx.fill();}}
   else if(o.path==='patrol'){ctx.globalAlpha=.55;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*9,-9);ctx.quadraticCurveTo(i*11,0,i*8,9);ctx.stroke();}}
@@ -43,9 +43,9 @@ export function drawAdventureCollapse(ctx:CanvasRenderingContext2D,e:GameEngine,
  * cosmetic inward animation; they never delay the next selectable answer. */
 export function drawSupportReformation(ctx:CanvasRenderingContext2D,e:GameEngine,p:Platform){
  if(e.adventure?.support!==p.id||e.state.status!=='playing')return;
- const age=e.presentation.eventAge('supportReform');if(age===null||age>=550)return;
- const u=Math.max(0,Math.min(1,age/550));const remaining=(1-u)**2;
+ const age=e.presentation.eventAge('supportReform');if(age===null||age>=700)return;
+ const u=Math.max(0,Math.min(1,age/700));const remaining=(1-u)**2;
  ctx.save();ctx.globalAlpha=Math.sin(Math.PI*u)*.8;ctx.strokeStyle='#d4efe2';ctx.fillStyle='#acd6c7';ctx.lineWidth=1.5;
- for(let i=0;i<6;i++){const x=(i-2.5)*16;ctx.save();ctx.translate(p.x+x*(1+remaining),p.y+remaining*(32+4*i));ctx.rotate((i-2.5)*remaining*.35);ctx.fillRect(-6,-3,12,6);ctx.restore();}
+ for(let i=0;i<6;i++){const x=(i-2.5)*16;const v=Math.max(0,Math.min(1,(u-i*.045)/(1-i*.045)));const lag=(1-v)**2;ctx.save();ctx.translate(p.x+x*(1+lag),p.y+lag*(32+4*i));ctx.rotate((i-2.5)*lag*.35);ctx.fillRect(-6,-3,12,6);ctx.restore();}
  ctx.beginPath();ctx.ellipse(p.x,p.y,42+remaining*32,12+remaining*18,0,0,Math.PI*2);ctx.stroke();ctx.restore();
 }

@@ -1202,7 +1202,7 @@ export class GameEngine {
     if (this.animationFrameId !== null) cancelAnimationFrame(this.animationFrameId);
     this.animationFrameId = null;
     this.clock.reset();
-    this.renderer.lastWorldProjection = null;
+    this.renderer.dispose(this.ctx);
     if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange',this.onVisibilityChange);
     unregisterCanvas(this.canvas);
     this.audio.dispose();

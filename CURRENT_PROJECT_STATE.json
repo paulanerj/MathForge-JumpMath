@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-09 Living Character & Creative Excellence R1",
+  "candidate": "JM-AUTO-10 Character Intelligence & Living World Choreography R1",
   "status": "Isolated candidate; exact remote build and regression status recorded separately. No production promotion.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_09.md",
+  "report": "docs/JM_AUTO_10.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -40,7 +40,8 @@
     "branchingContinuity": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=5&connected=2&scene=archive",
     "archive": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=archive",
     "livingUniverse": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=archive",
-    "livingCharacter": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern"
+    "livingCharacter": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern",
+    "characterIntelligence": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern"
   },
-  "parentCandidate": "6c17d81b7efef7de182b753f40e1a0b03f7e22bd"
+  "parentCandidate": "b9921477eafa7822220c87493b569dd1c4603b53"
 }

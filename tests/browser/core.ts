@@ -9,6 +9,7 @@ import {registerCanvas} from '../../src/engine/CanvasSurface';
 import {bindCanvasInput} from '../../src/engine/CanvasInput';
 import {telemetry} from '../../src/debug/DevelopmentTelemetry';
 telemetry.setEnabled(false);
+import {BEHAVIOR_SEQUENCES,type BehaviorSequence} from '../../src/composer/BehaviorDirector';
 const stage=document.querySelector('.stage')!;const countParam=new URLSearchParams(location.search).get('count');const count=countParam==='4'?4:countParam==='1'?1:2;
 const canvases=Array.from({length:count},()=>{const c=document.createElement('canvas');c.width=500;c.height=800;stage.append(c);registerCanvas(c,500,800,count===4?.85:2);return c;});
 const s=new ComparisonSession(LEVEL_DATABASE[0],'real-browser',canvases,[undefined,makePreset('lattice'),makePreset('crystal'),makePreset('storm')].slice(0,count),new URLSearchParams(location.search).get('branch')==='1'?defaultEncounter():undefined,new URLSearchParams(location.search).get('universe')==='1'?'universe':undefined);
@@ -17,7 +18,8 @@ const btn=(id:string,fn:()=>void)=>document.querySelector('#'+id)!.addEventListe
 btn('start',()=>s.setPlaying(true));btn('pause',()=>s.setPlaying(false));btn('correct',()=>{s.trigger(true);s.draw()});btn('wrong',()=>{s.trigger(false);s.draw()});
 (window as any).qa={
  authoredScene:async(id:'tidal'|'canopy'|'observatory'|'sanctuary'|'archive'|'lantern',i=0)=>{s.engines[i].renderer.setScenePackage(await loadAuthoredScene(id));s.engines[i].renderer.setWorld(makePreset('lattice'));s.engines[i].draw();},
- lifecycleCycle:(ticks:number)=>{const c=document.createElement('canvas');c.width=500;c.height=800;stage.append(c);registerCanvas(c,500,800,1);const x=new ComparisonSession(LEVEL_DATABASE[0],'same-page-cycle',[c],[makePreset('lattice')],defaultEncounter(),'universe');try{for(let i=0;i<ticks;i++)x.step();x.draw();return {ticks,row:x.engines[0].state.zyx.currentRow};}finally{x.dispose();c.remove();}},
+ behaviorSample:(sequence:BehaviorSequence,ms:number)=>{if(!BEHAVIOR_SEQUENCES.includes(sequence))throw Error('Unknown sequence');const e=s.engines[0];e.renderer.setExpressionPreview({emotion:'calm',timeMs:ms,behavior:sequence});s.draw();},
+ lifecycleCycle:async(ticks:number)=>{const c=document.createElement('canvas');c.width=500;c.height=800;stage.append(c);registerCanvas(c,500,800,1);const x=new ComparisonSession(LEVEL_DATABASE[0],'same-page-cycle',[c],[makePreset('lattice')],defaultEncounter(),'universe');try{x.engines[0].renderer.setScenePackage(await loadAuthoredScene('lantern'));for(let i=0;i<ticks;i++)x.step();x.draw();const loaded=x.engines[0].renderer.sceneResourceCounts();x.dispose();const released=x.engines[0].renderer.sceneResourceCounts();return {ticks,row:x.engines[0].state.zyx.currentRow,loaded,released};}finally{x.dispose();c.remove();}},
  threatSample:(seconds:number,decision:number)=>{const e=s.engines[0];e.state.wave!.y=e.state.zyx.y+e.config.wave.proximityCollisionDist+e.state.wave!.speed*seconds;e.state.timeLeft=decision;s.draw();},
  skinAll:()=>{s.engines.forEach(e=>e.renderer.setWorld(makePreset('lattice')));s.draw();},
  audioCheck:async()=>{

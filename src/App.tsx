@@ -440,7 +440,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
           const p=eng.profiler.snapshot();
           perfRef.current.textContent=`${p.fps.toFixed(1)} FPS | P95 ${p.frameP95Ms.toFixed(1)} ms | sim ${p.updateP95Ms.toFixed(1)} ms | draw ${p.renderP95Ms.toFixed(1)} ms | long ${p.longFrames}`;
         }
-        if(tutorialRef.current){const row=eng.state.zyx.currentRow;const text=row===0?'Add your number to a platform number to make 10. Tap its entire body.':row===1?'Good. The solved platform stays lit. Read the next row.':row===2?'Keep climbing before the time runs out.':'';if(tutorialRef.current.textContent!==text)tutorialRef.current.textContent=text;}
+        if(tutorialRef.current){const row=eng.state.zyx.currentRow;const text=row===0?'Find the number that completes 10. Tap the platform itself.':row===1?'Your path lights up. Use the number inside Zyrx for the next sum.':row===2?'Watch the real threat below. Zyrx reacts when danger is close.':row===3?'Mistakes return you to your last safe step. Try another answer.':'';if(tutorialRef.current.textContent!==text)tutorialRef.current.textContent=text;}
         if (scoreEl.current && scoreEl.current.textContent!==String(eng.state.score)) scoreEl.current.textContent = String(eng.state.score);
         if (comboEl.current && comboEl.current.textContent!==String(eng.state.combo)) comboEl.current.textContent = String(eng.state.combo);
         if (timeEl.current && timeEl.current.textContent!==`${eng.state.timeLeft.toFixed(1)}s`) timeEl.current.textContent = `${eng.state.timeLeft.toFixed(1)}s`;
