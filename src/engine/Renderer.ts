@@ -1,3 +1,5 @@
+import {objectiveY} from '../composer/ObjectiveLayout';
+import {getPlatformVisualBounds} from './PlatformHitGeometry';
 import {SceneRenderer,type ScenePackage} from '../composer/ScenePackage';
 import {drawAdventurePlatform,drawAdventureHazard,drawAdventureHud,drawAdventureCollapse} from '../adventure/AdventureDraw';
 import {blobPose,traceBlob,type BlobPose,type ExpressionPreview} from '../composer/BlobExpression';
@@ -294,6 +296,7 @@ function drawPlatform(ctx: CanvasRenderingContext2D, p: any, t: number, isMortic
   if(skin && skin.material.asset!=='original' && !isImpact){const g=ctx.createLinearGradient(0,p.y-30,0,p.y+30);const alpha=Math.round(skin.material.fillOpacity*255).toString(16).padStart(2,'0');g.addColorStop(0,`${skin.material.asset==='metal'?skin.material.accent:structure}${alpha}`);g.addColorStop(.18,`${structure}${alpha}`);g.addColorStop(.65,`${skin.material.asset==='porcelain'?'#33495c':'#16243a'}${alpha}`);g.addColorStop(1,`#0b1524${alpha}`);ctx.fillStyle=g;}
   tracePlatform(ctx, p.x, p.y, world.platform);
   ctx.fill();
+  if(skin&&skin.material.labelStyle!=='legacy'&&world.platform==='split'){ctx.fillStyle='#365262';ctx.beginPath();ctx.roundRect(p.x-30,p.y-16,60,32,4);ctx.fill();}
   if (world.platform === 'ring') {
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, PLATFORM_RING_CENTER.rx, PLATFORM_RING_CENTER.ry, 0, 0, Math.PI * 2);
@@ -311,13 +314,13 @@ function drawPlatform(ctx: CanvasRenderingContext2D, p: any, t: number, isMortic
   if(skin && activation>0){ctx.save();ctx.globalAlpha=activation;ctx.strokeStyle=skin.reaction.energyColor;ctx.shadowColor=skin.reaction.energyColor;ctx.shadowBlur=skin.reaction.glow;ctx.lineWidth=3;tracePlatform(ctx,p.x,p.y,world.platform);ctx.stroke();ctx.restore();}
   if(labelAlpha<=0)return;
   ctx.save();ctx.globalAlpha=labelAlpha;
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  const backing = PLATFORM_LABEL_BACKING;
-  if (backing.kind === 'rect') ctx.fillRect(p.x + backing.x, p.y + backing.y, backing.width, backing.height);
+  const labelStyle=skin?.material.labelStyle??'legacy';
+  if(labelStyle==='legacy'){ctx.fillStyle='rgba(0,0,0,0.55)';const backing=PLATFORM_LABEL_BACKING;if(backing.kind==='rect')ctx.fillRect(p.x+backing.x,p.y+backing.y,backing.width,backing.height);}
   ctx.fillStyle = isImpact ? '#000' : skin?.material.labelColor ?? '#f4f7ff';
-  ctx.font = `bold ${skin?.material.labelSize ?? 33}px 'Orbitron',sans-serif`;
+  ctx.font = labelStyle==='legacy'?`bold ${skin?.material.labelSize ?? 33}px 'Orbitron',sans-serif`:`700 ${skin?.material.labelSize??30}px system-ui,sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  if(labelStyle==='engraved'&&!isImpact){ctx.strokeStyle='#102532';ctx.lineWidth=skin?.material.labelOutline??2;ctx.lineJoin='round';if(ctx.lineWidth>0)ctx.strokeText(p.val.toString(),p.x,p.y,hw*1.4);}
   ctx.fillText(p.val.toString(), p.x, p.y, hw * 1.4);
   ctx.textBaseline = 'alphabetic';
   ctx.restore();
@@ -563,6 +566,7 @@ export class Renderer {
     // 1b. Ambient Target Layer (Layer 1) — environmental number from authoritative math state
     // Drawn in screen space so it sits behind world gameplay but above deep background.
     this.drawAmbientTarget(ctx, engine, width, height, t);
+    if(skin&&skin.material.labelStyle!=='legacy')this.drawOperationLabel(ctx,engine,width,height,t);
 
     // 2. Setup World Matrix relative to camera (Layer 3 gameplay)
     ctx.save();
@@ -701,7 +705,7 @@ export class Renderer {
     if(skin?.plasma.opaque && plasma && plasma.physical.screenY<height && engine.state.impactFlash<=0) this.paintOpaqueBody(ctx,plasma.physical.screenY,width,height,t,skin.plasma.bodyColor);
 
     // 5b. Operation label (Layer 2) — compact plaque; not competing with ambient number
-    this.drawOperationLabel(ctx, engine, width, height, t);
+    if(!skin||skin.material.labelStyle==='legacy')this.drawOperationLabel(ctx, engine, width, height, t);
 
     // 6. Score, combo, and time live in the page top row.
     // Level clear and menus are React screens. The canvas does not draw a second modal.
@@ -935,6 +939,16 @@ export class Renderer {
     if (!objective) return;
 
     const label = objective.label;
+    if(this.skin&&this.skin.material.labelStyle!=='legacy'){
+      const text=`${label} ${objective.ambientValue}`,size=Math.max(16,Math.min(24,32*this.skin.hud.goalScale));
+      ctx.save();ctx.font=`700 ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+      const projection=this.lastWorldProjection,dx=width/2-engine.camera.x+(projection?.shakeX??0),dy=height/2-engine.camera.y+(projection?.shakeY??0);
+      const shape=realmForLevel(engine.state.schema.theme).platform;
+      const occupied=engine.platformManager.platforms.filter(p=>!p.shattered&&p.rowIdx>=engine.state.zyx.currentRow&&p.rowIdx<=nextRow+1).map(p=>{const b=getPlatformVisualBounds(p,shape);return {minX:b.minX+dx,maxX:b.maxX+dx,minY:b.minY+dy,maxY:b.maxY+dy};});
+      const z=engine.state.zyx;occupied.push({minX:z.x+dx-45,maxX:z.x+dx+45,minY:z.y+dy-145,maxY:z.y+dy+8});
+      const y=objectiveY(width,height,ctx.measureText(text).width,size,40+this.skin.hud.goalOffset*.3,occupied);
+      ctx.strokeStyle='#102532';ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeText(text,width/2,y);ctx.fillStyle='#dff8ef';ctx.fillText(text,width/2,y);ctx.restore();return;
+    }
     const gCal = this.skin ? {scale:this.skin.hud.goalScale,offsetY:this.skin.hud.goalOffset} : getVisualCalibration().goalIndicator;
     const s = gCal.scale;
 

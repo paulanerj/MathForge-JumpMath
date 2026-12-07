@@ -965,3 +965,8 @@ button {
 .adventure-inventory{position:absolute;z-index:30;left:50%;transform:translateX(-50%);bottom:max(56px,calc(env(safe-area-inset-bottom) + 40px));display:flex;gap:5px;width:max-content;max-width:98%;padding:4px;background:#10222cdd;border-radius:10px;touch-action:manipulation}.adventure-inventory button{border:1px solid #5d8c87;border-radius:6px;color:#e5f8f2;background:#162c36;padding:9px 7px;font:600 11px system-ui,sans-serif}
 
 @media(max-width:430px){.play-hud{gap:5px;padding-inline:6px}.play-hud button{padding:6px 8px}.play-stats{gap:5px;letter-spacing:.04em;font-size:10px}.play-time,.review-chip{font-size:10px;letter-spacing:.03em;white-space:nowrap}}
+
+/* Contextual instruction outside the actionable row; never intercepts a tap. */
+.journey-coach{position:absolute;z-index:45;left:50%;bottom:calc(62px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(86%,330px);padding:8px 12px;border-radius:8px;background:#102532ed;color:#f0ffff;font:600 13px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none}.journey-coach:empty{display:none}.mode-launches summary{cursor:pointer;padding:8px 0}.mode-launches details a,.mode-launches a{display:block}
+
+.journey-transition{position:absolute;inset:0;z-index:70;pointer-events:none;background:linear-gradient(0deg,transparent 8%,#d0f6df88 48%,#e4ffe8 70%,#d0f6df88 88%,transparent);animation:jm-ascent 1.4s ease-in-out both}@keyframes jm-ascent{0%{transform:translateY(100%);opacity:0}28%{opacity:.65}85%{opacity:1}100%{transform:translateY(-100%);opacity:0}}@media(prefers-reduced-motion:reduce){.journey-transition{animation:none;opacity:.08}}

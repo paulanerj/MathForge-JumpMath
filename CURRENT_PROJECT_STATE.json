@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "program": "JM-COM-MASTER-01",
-  "date": "2026-12-06",
+  "date": "2026-12-07",
   "reference": {
     "repository": "paulanerj/MathForge-JumpMath",
     "commit": "b9d6c6a28f50d2f93d9cb7b300a7339abce35fca",
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-04 Living Mathematical World R1",
-  "status": "Isolated candidate; local targeted runtime and historical golden suites passed; remote build and browser/owner qualification tracked in release receipt.",
+  "candidate": "JM-AUTO-05 The Living World Experience R1",
+  "status": "Isolated candidate; headless/runtime and Chromium core checks, remote qualification recorded in release receipt; no production promotion.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_04.md",
+  "report": "docs/JM_AUTO_05.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -29,7 +29,10 @@
     "livingAdventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2",
     "garden": "/?reviewMode=1&reviewUnlock=1&worldPreset=garden",
     "observatory": "/?reviewMode=1&reviewUnlock=1&worldPreset=observatory",
-    "livingWorld": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=3&connected=1"
+    "livingWorld": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=3&connected=1",
+    "expedition": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1&scene=sanctuary",
+    "savedJourney": "/?experience=journey&scene=sanctuary",
+    "practice": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&level=f1_sum10&tutorial=1&scene=sanctuary"
   },
-  "parentCandidate": "32a9adfb50cc82e5b04594d3301d49a5ef863075"
+  "parentCandidate": "55339f59ddf6048c2ec9506068576168740d1ac6"
 }

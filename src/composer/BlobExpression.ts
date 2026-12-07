@@ -1,3 +1,4 @@
+import {sampleMotion} from './MotionTracks';
 import type {EntityState} from '../types';
 import type {WorldConfig} from './WorldConfig';
 import {sampleClip,type ExpressionEvent} from './ExpressionTimeline';
@@ -72,9 +73,14 @@ export function blobPose(z:EntityState,remainingRatio:number,track:PresentationT
  const cheek=clamp((land*7+wrong*4-flying*4+Math.sin(phase-.8)*2+motor.compress*7-motor.extend*4)*wave,-8,10);
  const shoulder=clamp((Math.sin(phase-1.1)*2.8+face.body*.25+land*3+motor.compress*5-motor.extend*4)*wave,-7,8);
  const waist=clamp((Math.sin(phase-2.1)*2.4-face.body*.18+motor.compress*4-motor.extend*5)*wave,-7,7);
- const eye=clamp(face.eye+wrong*.1,.12,1.4),eyeLeft=eye*(frantic?1:blinkAt(t,k.blinkMs,0)),eyeRight=eye*(frantic?1:blinkAt(t,k.blinkMs,90));
- const mouthOpen=clamp(face.mouth+wrong*.18+flying*.08,0,1)*k.mouth;
- return {tint:k.color,emotion,urgency,frantic,panic,worry,sway,top,cheek,shoulder,waist,eyeOpen:(eyeLeft+eyeRight)/2,eyeLeft,eyeRight,gazeX,gazeY,mouthOpen,smile:face.smile,brow:face.brow,land,wrong,recover,launch};
+ const mt=c.motionTracks,landing=landAge===null?1:clamp((landAge-c.timeline.land.delayMs)/Math.max(1,c.timeline.land.durationMs));
+ const head=airborne?sampleMotion(mt.launchHead,progress):sampleMotion(mt.landHead,landing);
+ const middle=airborne?sampleMotion(mt.launchWaist,progress):sampleMotion(mt.landWaist,landing);
+ const pressureEyes=!airborne&&worry?sampleMotion(mt.pressureEyes,urgency):0;
+ const pressureMouth=!airborne&&worry?sampleMotion(mt.pressureMouth,urgency):0;
+ const eye=clamp(face.eye+wrong*.1+pressureEyes*.12,.12,1.5),eyeLeft=eye*(frantic?1:blinkAt(t,k.blinkMs,0)),eyeRight=eye*(frantic?1:blinkAt(t,k.blinkMs,90));
+ const mouthOpen=clamp(face.mouth+wrong*.18+flying*.08+pressureMouth*.24,0,1)*k.mouth;
+ return {tint:k.color,emotion,urgency,frantic,panic,worry,sway,top:clamp(top+head*10*wave,-24,25),cheek,shoulder,waist:clamp(waist+middle*7*wave,-13,13),eyeOpen:(eyeLeft+eyeRight)/2,eyeLeft,eyeRight,gazeX,gazeY,mouthOpen,smile:face.smile,brow:face.brow,land,wrong,recover,launch};
 }
 export type BlobPose=ReturnType<typeof blobPose>;
 /** Traveling deformation through base, waist, shoulders and head, rather than whole-object scaling. */

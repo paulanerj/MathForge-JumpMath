@@ -1,3 +1,5 @@
+import {sanctuaryScene} from './composer/SanctuaryScene';
+import {makePreset} from './composer/WorldConfig';
 import {scenePreviewFromSearch} from './composer/ScenePackage';
 import {adventureVariantFromSearch} from './adventure/AdventureRules';
 import {registerCanvas} from './engine/CanvasSurface';
@@ -83,7 +85,10 @@ const CUSTOM_VECTORS = [
 ];
 
 const initialWorldPreview = (()=>{try{return typeof window==='undefined'?undefined:worldPreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
-const initialScene=(()=>{try{return typeof window==='undefined'?undefined:scenePreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
+const campaignJourney=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('experience')==='journey';
+const displayWorld=initialWorldPreview??(campaignJourney?makePreset('lattice'):undefined);
+const tutorialMode=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('tutorial')==='1'&&new URLSearchParams(window.location.search).get('reviewMode')==='1';
+const initialScene=(()=>{try{return typeof window==='undefined'?undefined:new URLSearchParams(window.location.search).get('scene')==='sanctuary'&&(initialWorldPreview||campaignJourney)?sanctuaryScene():scenePreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
 const initialAdventure=typeof window!=='undefined'?adventureVariantFromSearch(window.location.search):undefined;
 const initialReview = reviewLaunchFromSearch(typeof window === 'undefined' ? '' : window.location.search);
 const initialConnected = initialReview.enabled && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('connected') === '1';
@@ -94,6 +99,7 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const perfRef = useRef<HTMLDivElement>(null);
+  const tutorialRef=useRef<HTMLDivElement>(null);
   const showPerf = new URLSearchParams(window.location.search).get('perf') === '1';
   const engineRef = useRef<GameEngine | null>(null);
   const [muted, setMuted] = useState(() => {
@@ -124,6 +130,7 @@ export default function App() {
   const [sessionScore, setSessionScore] = useState(0);
   const [sessionCombo, setSessionCombo] = useState(0);
   const [levelStats, setLevelStats] = useState({ score: 0, combo: 0, correct: 0 });
+  const [transitioning,setTransitioning]=useState(false);
   const [completedLevel, setCompletedLevel] = useState<CompletedPresentation | null>(null);
   const completionTimerRef = useRef<number | null>(null);
   const completionConsumedRef = useRef(false);
@@ -349,11 +356,12 @@ export default function App() {
       const wave = normalizePlasmaTuning(plasmaSettings);
       registerCanvas(canvasRef.current);
       engineRef.current = new GameEngine(canvasRef.current, schema, createZyxConfig({wave:{plasmaEntranceDelaySeconds:wave.entranceDelaySeconds,plasmaVerticalSpeed:wave.verticalSpeed,baseSpeed:wave.verticalSpeed}}));
-      engineRef.current.renderer.setWorld(initialWorldPreview);
+      engineRef.current.renderer.setWorld(displayWorld);
       engineRef.current.renderer.setScenePackage(initialScene);
       if(initialAdventure)engineRef.current.enableAdventure(initialAdventure);
-      engineRef.current.connectedJourney=initialConnected;
-      if(initialWorldPreview)engineRef.current.audio.setMusicMix({...initialWorldPreview.music,adaptive:initialConnected||initialWorldPreview.music.adaptive});
+      engineRef.current.connectedJourney=initialConnected||campaignJourney;
+      if(campaignJourney&&!reviewMode)for(const id of progress.restoredLevels)engineRef.current.restoredWorlds.add(id);
+      if(displayWorld)engineRef.current.audio.setMusicMix({...displayWorld.music,adaptive:initialConnected||displayWorld.music.adaptive});
       engineRef.current.plasmaProbe = plasmaProbe;
       engineRef.current.profiler.enabled = new URLSearchParams(window.location.search).get('perf') === '1';
       setProbeOn(plasmaProbe);
@@ -381,6 +389,7 @@ export default function App() {
       };
       const ctx = playRef.current;
       const done = describeLevelObjective(ctx.playlist[ctx.levelIdx]?.mathConfig);
+      setTransitioning(initialConnected&&reviewMode&&ctx.levelIdx+1<ctx.playlist.length);
       setCompletedLevel({
         where: reviewMode
           ? `REVIEW MODE · ${ctx.levelIdx + 1}/${ctx.playlist.length}`
@@ -391,7 +400,8 @@ export default function App() {
       });
       if (!reviewMode) {
         setProgress((p) => {
-          const next = { ...p, lastSession, lastPlayed: Date.now() };
+          const completed=ctx.activeSector?.levels.some(l=>l.id===ctx.playlist[ctx.levelIdx]?.id)?ctx.playlist[ctx.levelIdx].id:null;
+          const next = { ...p, restoredLevels:completed?[...new Set([...p.restoredLevels,completed])]:p.restoredLevels, lastSession, lastPlayed: Date.now() };
           saveProgress(next);
           return next;
         });
@@ -406,9 +416,9 @@ export default function App() {
         completionTimerRef.current = null;
         if(initialConnected && reviewMode && screenRef.current==='playing' && engineRef.current===eng && playRef.current.levelIdx===ctx.levelIdx && eng.state.status==='level_complete' && ctx.levelIdx+1<ctx.playlist.length){
           setActiveSector(sectorForCampaignLevel(ctx.playlist[ctx.levelIdx+1].id));
-          setLevelIdx(ctx.levelIdx+1);return;
+          setLevelIdx(ctx.levelIdx+1);setTransitioning(false);return;
         }
-        setScreen('cleared');
+        setTransitioning(false);setScreen('cleared');
       }, initialConnected?1400:COMPLETION_HOLD_MS);
     };
 
@@ -424,6 +434,7 @@ export default function App() {
           const p=eng.profiler.snapshot();
           perfRef.current.textContent=`${p.fps.toFixed(1)} FPS | P95 ${p.frameP95Ms.toFixed(1)} ms | sim ${p.updateP95Ms.toFixed(1)} ms | draw ${p.renderP95Ms.toFixed(1)} ms | long ${p.longFrames}`;
         }
+        if(tutorialRef.current){const row=eng.state.zyx.currentRow;const text=row===0?'Add your number to a platform number to make 10. Tap its entire body.':row===1?'Good. The solved platform stays lit. Read the next row.':row===2?'Keep climbing before the time runs out.':'';if(tutorialRef.current.textContent!==text)tutorialRef.current.textContent=text;}
         if (scoreEl.current) scoreEl.current.textContent = String(eng.state.score);
         if (comboEl.current) comboEl.current.textContent = String(eng.state.combo);
         if (timeEl.current) timeEl.current.textContent = `${eng.state.timeLeft.toFixed(1)}s`;
@@ -502,6 +513,7 @@ export default function App() {
   }, [screen, levelIdx, playlist, reviewMode]);
 
   useEffect(() => () => destroyEngine(), [destroyEngine]);
+  useEffect(()=>{if(screen!=='playing')setTransitioning(false);},[screen]);
 
   // Cleanup on leave play flow
   useEffect(() => {
@@ -678,11 +690,11 @@ export default function App() {
 
   // ── Screens ─────────────────────────────────────────────────────────────
   return (
-    <div ref={surfaceRef} style={initialWorldPreview?{'--jm-accent':initialWorldPreview.interface.accent,'--jm-panel':initialWorldPreview.interface.panel,'--jm-text':initialWorldPreview.interface.text,'--jm-hud-opacity':initialWorldPreview.interface.hudOpacity} as any:undefined} className={`game-wrapper ${initialWorldPreview?'world-skinned':''} ${screen === 'playing' ? 'is-playing' : ''}`}>
+    <div ref={surfaceRef} style={displayWorld?{'--jm-accent':displayWorld.interface.accent,'--jm-panel':displayWorld.interface.panel,'--jm-text':displayWorld.interface.text,'--jm-hud-opacity':displayWorld.interface.hudOpacity} as any:undefined} className={`game-wrapper ${displayWorld?'world-skinned':''} ${screen === 'playing' ? 'is-playing' : ''}`}>
       {/* Canvas always present when needed */}
       {(screen === 'playing' || screen === 'cleared' || screen === 'ready') && (<>
         {initialAdventure==='living'&&screen==='playing'&&<button type="button" className="adventure-stabilize" data-ui="true" onClick={()=>{const e=engineRef.current;if(e)e.adventure?.stabilize(e);}}>Stabilize · 2 energy</button>}
-        {initialAdventure==='world'&&screen==='playing'&&<div className="adventure-inventory" data-ui="true" aria-label="Adventure powers">
+        {(initialAdventure==='world'||initialAdventure==='expedition')&&screen==='playing'&&<div className="adventure-inventory" data-ui="true" aria-label="Adventure powers">
           <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'stabilize');}}>Stabilize · 2</button>
           <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'time');}}>Time +2s · 2</button>
           <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'shield');}}>Shield · 3</button>
@@ -694,6 +706,8 @@ export default function App() {
         />
       </>)}
 
+      {screen==='playing'&&transitioning&&<div className="journey-transition" aria-label="World restored, continuing ascent"/>}
+      {screen==='playing'&&tutorialMode&&playlist[levelIdx]?.id==='f1_sum10'&&<div ref={tutorialRef} className="journey-coach" data-ui="true" aria-live="polite"/>}
       {screen === 'playing' && showPerf && <div data-ui="true" ref={perfRef} style={{position:'absolute',left:8,bottom:52,zIndex:80,pointerEvents:'none',background:'#000c',color:'#fff',font:'11px monospace',padding:6}}>Measuring frames…</div>}
 
       {/* ═══ GET READY — objective orientation before play ═══ */}
@@ -747,9 +761,9 @@ export default function App() {
             <div className="eyebrow">Path of the Numerix</div>
             <h1 className="brand-title">JUMPMATH</h1>
             <p className="lede">Arithmetic fluency under calm pressure.</p>
-            <p className="fine">Ages 7–11 · short home sessions · not a worksheet, not a casino.</p>
+            <p className="fine">Ages 7–11 · short home sessions</p><p className="fine">Campaign restoration · {progress.restoredLevels.length}/30 worlds</p>
 
-            <div className="mode-launches" data-ui="true"><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice">Expressive Journey</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=3&connected=1">A Living World</a><a href="?composer=1">World Composer</a></div>
+            <div className="mode-launches">{campaignJourney?<span>Journey · saved campaign</span>:<a href="?experience=journey&scene=sanctuary">Journey look · saved campaign</a>}<a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1">Expedition · experimental</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&level=f1_sum10&tutorial=1">Practice first jump</a></div><details className="mode-launches" data-ui="true"><summary>Experimental worlds &amp; development</summary><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice">Expressive Journey · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=3&connected=1">A Living World · review</a><a href="?composer=1">World Composer</a><p>Review sessions do not save campaign progress.</p></details>
             <div>
               {progress.resumeSectorId && (
                 <button
@@ -1264,7 +1278,7 @@ export default function App() {
                   className="btn-secondary w-full"
                   onClick={() => {
                     if (reviewMode) {
-                      if(initialAdventure||initialWorldPreview||initialConnected||initialScene){location.href='?';return;}
+                      if(initialAdventure||initialWorldPreview||initialConnected||initialScene||campaignJourney){location.href='?';return;}
                       telemetry.recordEvent('REVIEW', 'review_mode_changed', { enabled: false });
                       setReviewMode(false);
                       setReviewList(false);

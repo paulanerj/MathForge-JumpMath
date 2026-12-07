@@ -12,16 +12,16 @@ export function drawAdventurePlatform(ctx:CanvasRenderingContext2D,e:GameEngine,
   if(active&&left!==null){ctx.fillStyle=left<1.5?'#ff8a70':'#e7bc91';ctx.fillRect(p.x-27,p.y+12,54*Math.max(0,Math.min(1,left/a.supportDuration)),2);}
  }
  // Movement is communicated by actual movement; a restrained horizontal seam reads as material, not a menu arrow.
- if(type==='moving'&&p.rowIdx===e.state.zyx.currentRow+1){ctx.globalAlpha=.65;ctx.strokeStyle='#b9d9e3';ctx.lineWidth=1.5;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(p.x+side*27,p.y+8);ctx.lineTo(p.x+side*37,p.y+8);ctx.stroke();}}
+ // Moving supports communicate motion through their authoritative position; no extra glyph.
  if(type==='spring'){ctx.globalAlpha=.8;ctx.strokeStyle='#a5e4cd';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(p.x-31,p.y-8);ctx.quadraticCurveTo(p.x-27,p.y-13,p.x-23,p.y-8);ctx.moveTo(p.x+23,p.y-8);ctx.quadraticCurveTo(p.x+27,p.y-13,p.x+31,p.y-8);ctx.stroke();}
  if(p.rowIdx===e.state.zyx.currentRow+1&&(!a.living||a.hasGem(p,e.state.zyx.currentRow))){ctx.globalAlpha=1;gem(ctx,p.x,p.y-34,5);}
  ctx.restore();
 }
 function gem(ctx:CanvasRenderingContext2D,x:number,y:number,r:number){ctx.fillStyle='#ffd68f';ctx.strokeStyle='#fff0c2';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r*.8,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r*.8,y);ctx.closePath();ctx.fill();ctx.stroke();}
 export function drawAdventureHazard(ctx:CanvasRenderingContext2D,e:GameEngine){const a=e.adventure;if(!a)return;
- for(const g of a.routeObjects(e)){ctx.save();ctx.globalAlpha=.9;gem(ctx,g.x,g.y,g.r);ctx.restore();}
- for(const o of a.hazards(e)){ctx.save();ctx.translate(o.x,o.y);ctx.scale(o.r/19,o.r/19);ctx.fillStyle='#c67a4d';ctx.strokeStyle='#ffdaab';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,19,19*.76,0,0,Math.PI*2);ctx.fill();ctx.stroke();
- for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*13,0);ctx.quadraticCurveTo(side*27,Math.sin(a.time*12)*8,side*25,-9);ctx.stroke();ctx.fillStyle='#fff5de';ctx.beginPath();ctx.arc(side*7,-3,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#40252c';ctx.beginPath();ctx.arc(side*7,-3,2,0,Math.PI*2);ctx.fill();}ctx.restore();}
+ for(const g of a.routeObjects(e)){ctx.save();ctx.globalAlpha=.9;if(g.bonus){ctx.strokeStyle='#fff0b5';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(g.x,g.y,g.r+5,0,Math.PI*2);ctx.stroke();}gem(ctx,g.x,g.y,g.r);ctx.restore();}
+ for(const o of a.hazards(e)){const gaze=Math.atan2(e.state.zyx.y-44-o.y,e.state.zyx.x-o.x);ctx.save();ctx.translate(o.x,o.y);ctx.scale(o.r/19,o.r/19);ctx.fillStyle='#c67a4d';ctx.strokeStyle='#ffdaab';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,19,19*.76,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+ for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*13,0);ctx.quadraticCurveTo(side*27,Math.sin(a.time*12)*8,side*25,-9);ctx.stroke();ctx.fillStyle='#fff5de';ctx.beginPath();ctx.arc(side*7,-3,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#40252c';ctx.beginPath();ctx.arc(side*7+Math.cos(gaze)*1.5,-3+Math.sin(gaze)*1.2,2,0,Math.PI*2);ctx.fill();}ctx.restore();}
 }
 export function drawAdventureHud(ctx:CanvasRenderingContext2D,e:GameEngine,w:number){const a=e.adventure;if(!a)return;ctx.save();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff0d2';const remaining=a.remaining();ctx.fillText(`ADVENTURE · ENERGY ${a.energy} · ${a.world?`CHAIN ${a.chain} · `:''}${remaining===null?'':`BREAK ${remaining.toFixed(1)}s · `}FALLS ${a.failures}`,w/2,22);ctx.restore();}
 /** Collapse debris exists only during the authoritative recovery, bounded to six pieces. */

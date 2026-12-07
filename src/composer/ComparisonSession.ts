@@ -9,6 +9,14 @@ export interface ReplayInput { tick:number; platformId:string }
 export interface StudioReplay { schema:'jumpmath-studio-replay/v1'; levelId:string; seed:string; ticks:number; inputs:ReplayInput[] }
 /** Selects the actual authoritative gameplay fields; no cosmetic state or timestamps. */
 export function gameplaySnapshot(e:GameEngine){const s=e.state,z=s.zyx;return {status:s.status,deathType:s.deathType,row:z.currentRow,x:z.x,y:z.y,val:z.val,score:s.score,time:s.timeLeft,wave:s.wave?.y,combo:s.combo,hitstop:s.hitstop,jumping:z.jumping,bouncing:z.bouncing,falling:z.falling,committed:e.mathEngine.getCommittedState(),platforms:e.platformManager.platforms.map(p=>[p.id,p.val,p.isCorrect,p.x,p.y,!!p.shattered])};}
+/** Compare the same observables as gameplaySnapshot without serializing every platform
+ * into a large temporary string on every tick. Committed math state remains serialized. */
+export function sameGameplay(a:GameEngine,b:GameEngine){const x=a.state,y=b.state,u=x.zyx,v=y.zyx;
+ if(x.status!==y.status||x.deathType!==y.deathType||u.currentRow!==v.currentRow||u.x!==v.x||u.y!==v.y||u.val!==v.val||x.score!==y.score||x.timeLeft!==y.timeLeft||x.wave?.y!==y.wave?.y||x.combo!==y.combo||x.hitstop!==y.hitstop||u.jumping!==v.jumping||u.bouncing!==v.bouncing||u.falling!==v.falling)return false;
+ if(JSON.stringify(a.mathEngine.getCommittedState())!==JSON.stringify(b.mathEngine.getCommittedState()))return false;
+ const ap=a.platformManager.platforms,bp=b.platformManager.platforms;if(ap.length!==bp.length)return false;
+ for(let i=0;i<ap.length;i++){const p=ap[i],q=bp[i];if(p.id!==q.id||p.val!==q.val||p.isCorrect!==q.isCorrect||p.x!==q.x||p.y!==q.y||!!p.shattered!==!!q.shattered)return false;}return true;
+}
 /** Each preview owns a real engine, RNGs and renderer. A single fixed-step clock
  * broadcasts accepted platform intents; comparison never changes campaign saves. */
 export class ComparisonSession {
@@ -41,7 +49,7 @@ export class ComparisonSession {
   }
   private dispatch(id:string){for(const e of this.engines){const p=e.platformManager.platforms.find(p=>p.id===id&&!p.shattered&&p.rowIdx===e.state.zyx.currentRow+1);if(!p||e.state.zyx.jumping||e.state.zyx.bouncing||e.state.zyx.falling||e.state.status!=='playing'){this.fail('Replay target unavailable: '+id);return false;}e.executeJump(p);if(!e.state.zyx.jumping||e.targetPlatform?.id!==id){this.fail('Replay target rejected: '+id);return false;}}return true;}
   private fail(reason:string){this.divergence=reason;this.playing=false;}
-  private check(){if(this.engines.length===1)return true;const base=JSON.stringify(gameplaySnapshot(this.engines[0]));for(let i=1;i<this.engines.length;i++)if(JSON.stringify(gameplaySnapshot(this.engines[i]))!==base){this.fail(`Gameplay divergence at tick ${this.tickCount}, preview ${i+1}`);return false;}return true;}
+  private check(){if(this.engines.length===1)return true;const base=this.engines[0];for(let i=1;i<this.engines.length;i++)if(!sameGameplay(base,this.engines[i])){this.fail(`Gameplay divergence at tick ${this.tickCount}, preview ${i+1}`);return false;}return true;}
   step(){if(this.stopped||this.divergence)return;while(this.playback&&this.playbackIndex<this.playback.inputs.length&&this.playback.inputs[this.playbackIndex].tick===this.tickCount){if(!this.dispatch(this.playback.inputs[this.playbackIndex++].platformId))return;}
     if(this.playback&&this.tickCount>=this.playback.ticks){this.playing=false;this.playback=null;return;}
     for(const e of this.engines){e.update(FixedStepClock.STEP_SECONDS);e.frameDecision();}this.tickCount++;this.check();
@@ -54,7 +62,7 @@ export class ComparisonSession {
     if(typeof document!=='undefined'&&document.visibilityState==='hidden'){this.clock.reset();this.lastTime=null;this.frame=requestAnimationFrame(loop);return;}
     const start=performance.now();let steps=0,droppedSeconds=0;if(this.playing){const result=this.clock.advance(elapsed/1000,.1,()=>{if(this.playing)this.step();});steps=result.steps;droppedSeconds=result.droppedSeconds;}
     const update=(performance.now()-start)/this.engines.length;
-    if(this.playing||steps>0){for(const e of this.engines){const t=performance.now();e.draw();if(elapsed>0)e.profiler.record({intervalMs:elapsed,updateMs:update,renderMs:performance.now()-t,steps,droppedSeconds});}}
+    if(steps>0){for(const e of this.engines){const t=performance.now();e.draw();if(elapsed>0)e.profiler.record({intervalMs:elapsed,updateMs:update,renderMs:performance.now()-t,steps,droppedSeconds});}}
     if(now-lastReport>=250){lastReport=now;onReport();}this.frame=requestAnimationFrame(loop);};this.frame=requestAnimationFrame(loop);}
   addCleanup(fn:()=>void){this.unbinds.push(fn);}
   dispose(){this.stopped=true;this.playing=false;cancelAnimationFrame(this.frame);this.frame=0;this.unbinds.forEach(fn=>fn());this.unbinds=[];this.engines.forEach(e=>e.cleanup());}
