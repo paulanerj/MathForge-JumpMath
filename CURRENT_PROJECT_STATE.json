@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-05 The Living World Experience R1",
-  "status": "Isolated candidate; headless/runtime and Chromium core checks, remote qualification recorded in release receipt; no production promotion.",
+  "candidate": "JM-AUTO-06 Commercial Experience Consolidation R1",
+  "status": "Isolated candidate; standard remote build and regression qualification recorded separately. No production promotion.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_05.md",
+  "report": "docs/JM_AUTO_06.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -32,7 +32,11 @@
     "livingWorld": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=3&connected=1",
     "expedition": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1&scene=sanctuary",
     "savedJourney": "/?experience=journey&scene=sanctuary",
-    "practice": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&level=f1_sum10&tutorial=1&scene=sanctuary"
+    "practice": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&level=f1_sum10&tutorial=1&scene=sanctuary",
+    "savedAdventure": "/?experience=adventure&scene=tidal",
+    "tidal": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1&scene=tidal",
+    "canopy": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=canopy",
+    "illustratedObservatory": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=observatory"
   },
-  "parentCandidate": "55339f59ddf6048c2ec9506068576168740d1ac6"
+  "parentCandidate": "a54490dbbca014097029ddbc660a76e1df71d221"
 }

@@ -359,6 +359,14 @@ class CelestialBackground {
   nebulaGas: any[] = [];
   foregroundDebris: any[] = [];
   lastFog: PlasmaFogPass | null = null;
+  private skyCache=new WeakMap<CanvasRenderingContext2D,{key:string;gradient:CanvasGradient}>();
+  private skyGradient(ctx:CanvasRenderingContext2D,width:number,height:number,theme:any,inFlow:boolean){
+    const colors=[inFlow?'#020b14':theme?.skyColors?.top||'#080820',theme?.skyColors?.mid||'#040412',theme?.skyColors?.base||'#010108'];
+    const matrix=typeof ctx.getTransform==='function'?ctx.getTransform():undefined;
+    const key=matrix&&[matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f].every(Number.isFinite)?[width,height,matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f,...colors].join('|'):null;
+    const cached=key?this.skyCache.get(ctx):undefined;if(cached&&cached.key===key)return cached.gradient;
+    const gradient=ctx.createRadialGradient(width/2,height/2,0,width/2,height/2,Math.max(width,height));gradient.addColorStop(0,colors[0]);gradient.addColorStop(.5,colors[1]);gradient.addColorStop(1,colors[2]);if(key)this.skyCache.set(ctx,{key,gradient});return gradient;
+  }
   
   accumX: number = 0;
   accumY: number = 0;
@@ -415,10 +423,7 @@ class CelestialBackground {
     this.accumX += dx * speedMult;
     this.accumY += dy * speedMult;
 
-    const bgGrad = ctx.createRadialGradient(width/2, height/2, 0, width/2, height/2, Math.max(width, height));
-    bgGrad.addColorStop(0, inFlow ? '#020b14' : theme?.skyColors?.top || '#080820'); 
-    bgGrad.addColorStop(0.5, theme?.skyColors?.mid || '#040412'); 
-    bgGrad.addColorStop(1, theme?.skyColors?.base || '#010108');
+    const bgGrad = this.skyGradient(ctx,width,height,theme,inFlow);
     ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, width, height);
     const base = realmForLevel(theme);
     const world=skin?{...base,structure:skin.material.structure,accent:skin.material.accent}:base;
@@ -551,7 +556,7 @@ export class Renderer {
     const world=skin?{...baseWorld,structure:skin.material.structure,accent:skin.material.accent}:baseWorld;
     const gap = engine.state.wave ? engine.state.wave.y - engine.state.zyx.y : 9999;
     drawSignature(ctx, world, t, width, height, gap < this.config.wave.warningDistance);
-    this.sceneRenderer.draw(ctx,camX,camY,Math.min(1,engine.state.zyx.currentRow/engine.WIN_CONDITION));
+    this.sceneRenderer.draw(ctx,camX,camY,Math.min(1,engine.state.zyx.currentRow/engine.WIN_CONDITION),t);
 
     // Restored levels illuminate the next environment without changing world geometry.
     if(engine.connectedJourney){

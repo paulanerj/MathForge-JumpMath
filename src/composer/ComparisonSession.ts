@@ -1,4 +1,5 @@
 import { GameEngine } from '../engine/GameEngine';
+import {installPresentation} from '../session/PresentationBinding';
 import { FixedStepClock } from '../engine/FixedStepClock';
 import { MathChallengeEngine } from '../math/MathChallengeEngine';
 import { SeedableMathRng } from '../math/MathRng';
@@ -26,7 +27,7 @@ export class ComparisonSession {
   playing=false; divergence:string|null=null;
   constructor(readonly level:LevelSchema,readonly seed:string,canvases:HTMLCanvasElement[],worlds:(WorldConfig|undefined)[]){
     if(canvases.length<1||canvases.length>4||worlds.length!==canvases.length)throw Error('Expected 1–4 matching preview surfaces');
-    this.engines=canvases.map((canvas,i)=>{const random=new SeedableMathRng(seed+':simulation');const e=new GameEngine(canvas,level,undefined,new MathChallengeEngine({rng:new SeedableMathRng(seed)}),()=>random.random());e.renderer.setWorld(worlds[i]);e.renderer.setStudioSeed(seed);e.audio.setMuted(true);e.onLevelComplete=()=>{};e.profiler.enabled=true;e.frameDecision();e.draw();return e;});
+    this.engines=canvases.map((canvas,i)=>{const random=new SeedableMathRng(seed+':simulation');const e=new GameEngine(canvas,level,undefined,new MathChallengeEngine({rng:new SeedableMathRng(seed)}),()=>random.random());installPresentation(e,worlds[i]);e.renderer.setStudioSeed(seed);e.audio.setMuted(true);e.onLevelComplete=()=>{};e.profiler.enabled=true;e.frameDecision();e.draw();return e;});
   }
   get tick(){return this.tickCount;}
   setPlaying(value:boolean){this.playing=value&&!this.divergence;this.lastTime=null;this.clock.reset();}

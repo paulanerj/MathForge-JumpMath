@@ -191,10 +191,12 @@ export function tracePlatform(ctx: CanvasRenderingContext2D, x: number, y: numbe
 
 // Custom authoring slots are background-only; no configuration can obscure actionable answers.
 import {orderedLayers} from '../composer/LayerAssets';
-const rasterCache=new WeakMap<CanvasRenderingContext2D,Map<string,HTMLImageElement>>();
+const rasterCache=new WeakMap<CanvasRenderingContext2D,{world:WorldConfig;images:Map<string,HTMLImageElement>}>();
+const layerPlans=new WeakMap<WorldConfig,{layers:ReturnType<typeof orderedLayers>;used:Set<string>}>();
 export function drawExtraLayers(ctx:CanvasRenderingContext2D,world:WorldConfig,ax:number,ay:number,t:number,w:number,h:number){
- const layers=orderedLayers(world.extraLayers),used=new Set(layers.filter(l=>l.asset==='png'&&l.png).map(l=>l.png));
- let cache=rasterCache.get(ctx);if(!cache){cache=new Map();rasterCache.set(ctx,cache);}for(const id of cache.keys())if(!used.has(id))cache.delete(id);
+ let plan=layerPlans.get(world);if(!plan){const layers=orderedLayers(world.extraLayers);plan={layers,used:new Set(layers.filter(l=>l.asset==='png'&&l.png).map(l=>l.png))};layerPlans.set(world,plan);}
+ const {layers,used}=plan;if(!layers.length)return;
+ let entry=rasterCache.get(ctx);if(!entry||entry.world!==world){const images=entry?.images??new Map<string,HTMLImageElement>();for(const id of images.keys())if(!used.has(id))images.delete(id);entry={world,images};rasterCache.set(ctx,entry);}const cache=entry.images;
  const wrap=(v:number,r:number)=>((v%r)+r)%r;
  for(const layer of layers){if(layer.opacity<=0)continue;ctx.save();ctx.globalAlpha=layer.opacity;ctx.fillStyle=layer.color;ctx.strokeStyle=layer.color;ctx.lineWidth=1.1;
   for(let i=0;i<layer.density;i++){const x=wrap(i*193+ax*layer.parallax+t*.012*layer.drift,w+240)-120,y=wrap(i*239+ay*layer.parallax,h+240)-120,s=48*layer.scale;if(x+s*2<0||x-s*2>w||y+s*2<0||y-s*2>h)continue;

@@ -1,5 +1,7 @@
 import type {GameEngine} from '../engine/GameEngine';
 import type {Platform} from '../types';
+import type {HunterPath} from './AdventureRules';
+export const HUNTER_ART:Record<HunterPath,{body:string;edge:string;aspect:number;wing:number}>={ellipse:{body:'#b77b54',edge:'#f3d4ad',aspect:.76,wing:1},'figure-eight':{body:'#827fa9',edge:'#d4ccf1',aspect:.9,wing:1.1},patrol:{body:'#688f89',edge:'#bde4d2',aspect:.63,wing:.8},sweep:{body:'#bd786e',edge:'#f0b9a6',aspect:.72,wing:1.2}};
 /** Behavior cues are material details, not dropdown-style UI arrows. Never reveal correctness. */
 export function drawAdventurePlatform(ctx:CanvasRenderingContext2D,e:GameEngine,p:Platform){
  const a=e.adventure;if(!a||p.shattered||p.rowIdx<e.state.zyx.currentRow)return;
@@ -20,8 +22,8 @@ export function drawAdventurePlatform(ctx:CanvasRenderingContext2D,e:GameEngine,
 function gem(ctx:CanvasRenderingContext2D,x:number,y:number,r:number){ctx.fillStyle='#ffd68f';ctx.strokeStyle='#fff0c2';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r*.8,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r*.8,y);ctx.closePath();ctx.fill();ctx.stroke();}
 export function drawAdventureHazard(ctx:CanvasRenderingContext2D,e:GameEngine){const a=e.adventure;if(!a)return;
  for(const g of a.routeObjects(e)){ctx.save();ctx.globalAlpha=.9;if(g.bonus){ctx.strokeStyle='#fff0b5';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(g.x,g.y,g.r+5,0,Math.PI*2);ctx.stroke();}gem(ctx,g.x,g.y,g.r);ctx.restore();}
- for(const o of a.hazards(e)){const gaze=Math.atan2(e.state.zyx.y-44-o.y,e.state.zyx.x-o.x);ctx.save();ctx.translate(o.x,o.y);ctx.scale(o.r/19,o.r/19);ctx.fillStyle='#c67a4d';ctx.strokeStyle='#ffdaab';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,19,19*.76,0,0,Math.PI*2);ctx.fill();ctx.stroke();
- for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*13,0);ctx.quadraticCurveTo(side*27,Math.sin(a.time*12)*8,side*25,-9);ctx.stroke();ctx.fillStyle='#fff5de';ctx.beginPath();ctx.arc(side*7,-3,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#40252c';ctx.beginPath();ctx.arc(side*7+Math.cos(gaze)*1.5,-3+Math.sin(gaze)*1.2,2,0,Math.PI*2);ctx.fill();}ctx.restore();}
+ for(const o of a.hazards(e)){const art=HUNTER_ART[a.hunterPath(e.state.zyx.currentRow+1)];const gaze=Math.atan2(e.state.zyx.y-44-o.y,e.state.zyx.x-o.x);ctx.save();ctx.translate(o.x,o.y);ctx.scale(o.r/19,o.r/19);ctx.fillStyle=art.body;ctx.strokeStyle=art.edge;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,19,19*art.aspect,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+ for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*13,0);ctx.quadraticCurveTo(side*27*art.wing,Math.sin(a.time*12)*8,side*25*art.wing,-9);ctx.stroke();ctx.fillStyle='#fff5de';ctx.beginPath();ctx.arc(side*7,-3,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#40252c';ctx.beginPath();ctx.arc(side*7+Math.cos(gaze)*1.5,-3+Math.sin(gaze)*1.2,2,0,Math.PI*2);ctx.fill();}ctx.restore();}
 }
 export function drawAdventureHud(ctx:CanvasRenderingContext2D,e:GameEngine,w:number){const a=e.adventure;if(!a)return;ctx.save();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff0d2';const remaining=a.remaining();ctx.fillText(`ADVENTURE · ENERGY ${a.energy} · ${a.world?`CHAIN ${a.chain} · `:''}${remaining===null?'':`BREAK ${remaining.toFixed(1)}s · `}FALLS ${a.failures}`,w/2,22);ctx.restore();}
 /** Collapse debris exists only during the authoritative recovery, bounded to six pieces. */

@@ -1,5 +1,5 @@
 import {AdventureRuntime,type AdventureVariant} from '../adventure/AdventureRules';
-import {logicalSize,prepareCanvas} from './CanvasSurface';
+import {logicalSize,prepareCanvas,unregisterCanvas} from './CanvasSurface';
 import { PresentationTrack } from '../composer/PresentationTrack';
 import { FixedStepClock } from './FixedStepClock';
 import { frameAction } from './ActionFraming';
@@ -1165,6 +1165,7 @@ export class GameEngine {
     this.clock.reset();
     this.renderer.lastWorldProjection = null;
     if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange',this.onVisibilityChange);
+    unregisterCanvas(this.canvas);
     this.audio.dispose();
   }
 }

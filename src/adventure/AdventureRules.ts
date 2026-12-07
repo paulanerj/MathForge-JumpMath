@@ -37,20 +37,28 @@ export class AdventureRuntime {
  onWrong(p:Platform){this.locked.delete(p.id);this.checkedRow=-1;this.flightGem=false;this.flightBonus=false;if(this.world){this.chain=0;this.fluency*=.75;}}
  /** Every option gets the same visible gem; only confirmed correct commitment can collect it. */
  hasGem(p:Platform,currentRow:number){return this.living&&!this.world&&p.rowIdx===currentRow+1&&!p.shattered&&!this.earned.has(p.id);}
- onLand(p:Platform,e?:GameEngine){this.locked.add(p.id);if(!this.earned.has(p.id)){this.earned.add(p.id);this.energy++;if(this.living){this.collected++;e?.audio.play('adventure.collect');}if(this.world){this.chain++;this.fluency=this.fluency*.75+this.launchRatio*.25;if(this.flightGem){this.routeGems++;this.energy++;if(this.flightBonus){this.routeGems++;this.energy++;}}if(this.chain%3===0){this.chainRewards++;this.energy++;}}}this.flightGem=false;this.flightBonus=false;this.boostUsed=false;const kind=this.platformBehavior(p.rowIdx);this.supportId=kind==='breakaway'||kind==='temporary'||kind==='fading'?p.id:null;this.springSupport=kind==='spring';this.flightSpring=false;this.supportBase=kind==='temporary'?4:kind==='fading'?4.5:ADVENTURE_RULES.breakawaySeconds;this.standingSince=this.time;this.rowStart=this.time;this.hazardDisabled=false;this.secondaryDisabled=false;this.checkedRow=-1;this.supportBonus=0;this.stabilized=false;this.warningSent=false;this.lastCue=null;}
+ onLand(p:Platform,e?:GameEngine){this.locked.add(p.id);if(!this.earned.has(p.id)){this.earned.add(p.id);this.energy++;if(this.living){this.collected++;e?.presentation.signal('collect');e?.audio.play('adventure.collect');}if(this.world){this.chain++;this.fluency=this.fluency*.75+this.launchRatio*.25;if(this.flightGem){this.routeGems++;this.energy++;if(this.flightBonus){this.routeGems++;this.energy++;}}if(this.chain%3===0){this.chainRewards++;this.energy++;}}}this.flightGem=false;this.flightBonus=false;this.boostUsed=false;const kind=this.platformBehavior(p.rowIdx);this.supportId=kind==='breakaway'||kind==='temporary'||kind==='fading'?p.id:null;this.springSupport=kind==='spring';this.flightSpring=false;this.supportBase=kind==='temporary'?4:kind==='fading'?4.5:ADVENTURE_RULES.breakawaySeconds;this.standingSince=this.time;this.rowStart=this.time;this.hazardDisabled=false;this.secondaryDisabled=false;this.checkedRow=-1;this.supportBonus=0;this.stabilized=false;this.warningSent=false;this.lastCue=null;}
  recover(){this.failure=null;this.flightSpring=false;this.flightGem=false;this.flightBonus=false;this.boostUsed=false;if(this.world){this.chain=0;this.fluency*=.75;}this.standingSince=this.time;this.rowStart=this.time;this.hazardDisabled=true;this.shieldUntil=0;this.supportBonus=0;this.stabilized=false;this.warningSent=false;this.lastCue=null;}
  /** Explicit power choice: spend earned energy only while standing on breakaway support. */
- stabilize(e:GameEngine){if(!this.living||!this.supportId||this.stabilized||this.energy<2||e.state.status!=='playing'||e.state.zyx.jumping||e.state.zyx.bouncing||e.state.zyx.falling||this.remaining()===0)return false;this.energy-=2;this.supportBonus=2;this.stabilized=true;this.stabilizerUses++;e.audio.play('adventure.shield');return true;}
+ stabilize(e:GameEngine){if(!this.living||!this.supportId||this.stabilized||this.energy<2||e.state.status!=='playing'||e.state.zyx.jumping||e.state.zyx.bouncing||e.state.zyx.falling||this.remaining()===0)return false;this.energy-=2;this.supportBonus=2;this.stabilized=true;this.stabilizerUses++;e.presentation.signal('shield');e.audio.play('adventure.shield');return true;}
  /** The same spring flight profile is used by prediction, simulation and route gems. */
  flightProfile(e:GameEngine,launched=false){const boosted=this.world&&(launched?this.flightSpring:this.springSupport);return {speed:e.config.jump.jumpSpeed*(boosted?1.15:1),apex:e.config.jump.apexHeight*(boosted?1.15:1)};}
  supportOpacity(p:Platform){return this.world&&this.supportId===p.id&&this.platformBehavior(p.rowIdx)==='fading'?Math.max(.22,(this.remaining()??0)/this.supportDuration):1;}
+ /** UI and actual spending use the same availability rule. */
+ canUsePower(e:GameEngine,power:'shield'|'time'|'stabilize'){
+  const z=e.state.zyx;if(e.state.status!=='playing'||z.jumping||z.bouncing||z.falling)return false;
+  if(power==='stabilize')return this.living&&!!this.supportId&&!this.stabilized&&this.energy>=2&&this.remaining()!==0;
+  if(!this.world)return false;
+  return power==='shield'?this.energy>=3&&!this.shieldActive:this.energy>=2&&!this.boostUsed&&e.state.timeLeft<e.config.gameplay.turnTimeLimit-.5;
+ }
  /** A separate timer power never extends physical Plasma or platform lifetime. */
  usePower(e:GameEngine,power:'shield'|'time'|'stabilize'){
+  if(!this.canUsePower(e,power))return false;
   if(power==='stabilize')return this.stabilize(e);
   const z=e.state.zyx;if(!this.world||e.state.status!=='playing'||z.jumping||z.bouncing||z.falling)return false;
   if(power==='shield'){if(this.energy<3||this.shieldActive)return false;this.energy-=3;this.shieldUntil=this.time+2.5;this.manualShieldUses++;}
   else{if(this.energy<2||this.boostUsed||e.state.timeLeft>=e.config.gameplay.turnTimeLimit-.5)return false;this.energy-=2;this.boostUsed=true;this.timeBoostUses++;e.state.timeLeft=Math.min(e.config.gameplay.turnTimeLimit,e.state.timeLeft+2);}
-  e.audio.play('adventure.shield');return true;
+  e.presentation.signal('shield');e.audio.play('adventure.shield');return true;
  }
  /** Route gems are world objects on the launch-to-destination arc, not answer labels.
   * All lanes use the same recipe; a touched gem is only paid after a correct landing. */
@@ -73,6 +81,8 @@ export class AdventureRuntime {
   const offset=Math.sin(at*Math.PI*2/ADVENTURE_RULES.movePeriod)*ADVENTURE_RULES.moveAmplitude;
   return {x:base.x-pv.y/mag*offset,y:base.y+pv.x/mag*offset};}
  safeJump(e:GameEngine,p:Platform,wait=0){const z=e.state.zyx,k=e.config.jump,flight=this.flightProfile(e),duration=1/flight.speed;
+  if(!Number.isFinite(wait)||wait<0)return false;
+  if(this.expedition&&(wait>= (this.remaining()??Infinity)||wait+duration+1/60>=e.state.timeLeft))return false;
   const wave=e.state.wave,collision=e.config.wave.proximityCollisionDist;let previousY=z.y;
   const waveAt=(elapsed:number)=>wave?wave.y-wave.speed*Math.max(0,elapsed-e.plasmaShield):Infinity;
   if(this.expedition&&wave&&!wave.hit&&waveAt(wait)<=z.y+collision)return false;
@@ -102,15 +112,15 @@ export class AdventureRuntime {
   }
   const remaining=this.remaining();
   if(!z.jumping&&!z.bouncing&&!z.falling&&remaining===0){this.fail(e,'collapse');return;}
-  if(this.living&&!z.jumping&&!z.bouncing&&!z.falling&&remaining!==null&&remaining<=1.5&&!this.warningSent){this.warningSent=true;e.audio.play('adventure.warning');}
+  if(this.living&&!z.jumping&&!z.bouncing&&!z.falling&&remaining!==null&&remaining<=1.5&&!this.warningSent){this.warningSent=true;e.presentation.signal('warning');e.audio.play('adventure.warning');}
   if(this.living&&!z.jumping&&!z.bouncing&&!z.falling){const ratio=e.state.timeLeft/e.config.gameplay.turnTimeLimit;const cue=ratio<=.2?2:ratio<=.35?1:ratio<=.6?0:null;if(cue!==null&&cue!==this.lastCue){this.lastCue=cue;e.audio.play('adventure.expression');}}
   if(!z.jumping&&!z.bouncing&&!z.falling&&this.checkedRow!==z.currentRow){this.checkedRow=z.currentRow;this.ensureFair(e);}
  }
  contact(e:GameEngine){if(e.state.status!=='playing'||!e.state.zyx.jumping)return false;
   const z=e.state.zyx;if(this.world&&e.targetPlatform&&!this.flightGem){const g=this.routeGem(e,e.targetPlatform);if(Math.hypot(z.x-g.x,z.y-44-g.y)<g.r+18){this.flightGem=true;this.flightBonus=g.bonus;}}
   if(this.shieldActive||!this.hazards(e).some(o=>Math.hypot(z.x-o.x,z.y-44-o.y)<o.r+23))return false;
-  if(this.energy>=ADVENTURE_RULES.shieldCost){this.energy-=ADVENTURE_RULES.shieldCost;this.shieldHits++;this.shieldUntil=this.time+1.1;if(this.living)e.audio.play('adventure.shield');return false;}
+  if(this.energy>=ADVENTURE_RULES.shieldCost){this.energy-=ADVENTURE_RULES.shieldCost;this.shieldHits++;this.shieldUntil=this.time+1.1;e.presentation.signal('shield');if(this.living)e.audio.play('adventure.shield');return false;}
   this.fail(e,'orbiter');return true;
  }
- private fail(e:GameEngine,reason:AdventureFailure){this.failure=reason;this.flightGem=false;if(this.world)this.chain=0;this.failures++;e.triggerDeath('void');}
+ private fail(e:GameEngine,reason:AdventureFailure){this.failure=reason;e.presentation.signal(reason==='collapse'?'collapse':'warning');this.flightGem=false;if(this.world)this.chain=0;this.failures++;e.triggerDeath('void');}
 }

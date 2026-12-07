@@ -1,4 +1,6 @@
-import {sanctuaryScene} from './composer/SanctuaryScene';
+import {resolveExperience,readCampaign,writeCampaign} from './session/Experience';
+import {installPresentation} from './session/PresentationBinding';
+import type {ScenePackage} from './composer/ScenePackage';
 import {makePreset} from './composer/WorldConfig';
 import {scenePreviewFromSearch} from './composer/ScenePackage';
 import {adventureVariantFromSearch} from './adventure/AdventureRules';
@@ -35,22 +37,16 @@ import { telemetry } from './debug/DevelopmentTelemetry';
 import { normalizeProgress, normalizePlasmaTuning, updateCompletionCounters, type SessionEvidence, type PlayerProgress } from './session/StoredSettings';
 
 // ─── Persistence ────────────────────────────────────────────────────────────
-const STORAGE_KEY = 'zyrxmath_progress_v2';
+const experience=resolveExperience(typeof window==='undefined'?'':window.location.search);
 const MUTE_KEY = 'zyrxmath_audio_muted_v1';
 
 function loadProgress(): PlayerProgress {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalizeProgress(JSON.parse(raw));
-  } catch { /* ignore malformed or unavailable storage */ }
-  return normalizeProgress(null);
+  try {return readCampaign(localStorage,experience.mode);} catch {return normalizeProgress(null);}
 }
-
 function saveProgress(p: PlayerProgress) {
-  if (initialWorldPreview || initialAdventure) return; // Experimental full-game play must not persist campaign progress.
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-  } catch { /* ignore */ }
+  // Review and imported presentation launches are not campaign authorities.
+  if (initialWorldPreview || initialReview.enabled) return;
+  try {writeCampaign(localStorage,experience.mode,p,false);} catch { /* unavailable storage */ }
 }
 
 // Level-scope objective text comes from the math presentation authority.
@@ -85,17 +81,19 @@ const CUSTOM_VECTORS = [
 ];
 
 const initialWorldPreview = (()=>{try{return typeof window==='undefined'?undefined:worldPreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
-const campaignJourney=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('experience')==='journey';
+const campaignJourney=experience.styled;
 const displayWorld=initialWorldPreview??(campaignJourney?makePreset('lattice'):undefined);
 const tutorialMode=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('tutorial')==='1'&&new URLSearchParams(window.location.search).get('reviewMode')==='1';
-const initialScene=(()=>{try{return typeof window==='undefined'?undefined:new URLSearchParams(window.location.search).get('scene')==='sanctuary'&&(initialWorldPreview||campaignJourney)?sanctuaryScene():scenePreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
-const initialAdventure=typeof window!=='undefined'?adventureVariantFromSearch(window.location.search):undefined;
+const importedScene=(()=>{try{return typeof window==='undefined'?undefined:scenePreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
+const initialAdventure=experience.mode==='adventure'?'expedition':typeof window!=='undefined'?adventureVariantFromSearch(window.location.search):undefined;
 const initialReview = reviewLaunchFromSearch(typeof window === 'undefined' ? '' : window.location.search);
 const initialConnected = initialReview.enabled && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('connected') === '1';
 const initialPlasmaLab = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('plasmaProbe') === '1';
 
 // ─── Component ──────────────────────────────────────────────────────────────
-export default function App() {
+export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
+  const initialScene=authoredScene??importedScene;
+  const inventoryRef=useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const perfRef = useRef<HTMLDivElement>(null);
@@ -356,8 +354,7 @@ export default function App() {
       const wave = normalizePlasmaTuning(plasmaSettings);
       registerCanvas(canvasRef.current);
       engineRef.current = new GameEngine(canvasRef.current, schema, createZyxConfig({wave:{plasmaEntranceDelaySeconds:wave.entranceDelaySeconds,plasmaVerticalSpeed:wave.verticalSpeed,baseSpeed:wave.verticalSpeed}}));
-      engineRef.current.renderer.setWorld(displayWorld);
-      engineRef.current.renderer.setScenePackage(initialScene);
+      installPresentation(engineRef.current,displayWorld,initialScene);
       if(initialAdventure)engineRef.current.enableAdventure(initialAdventure);
       engineRef.current.connectedJourney=initialConnected||campaignJourney;
       if(campaignJourney&&!reviewMode)for(const id of progress.restoredLevels)engineRef.current.restoredWorlds.add(id);
@@ -435,9 +432,16 @@ export default function App() {
           perfRef.current.textContent=`${p.fps.toFixed(1)} FPS | P95 ${p.frameP95Ms.toFixed(1)} ms | sim ${p.updateP95Ms.toFixed(1)} ms | draw ${p.renderP95Ms.toFixed(1)} ms | long ${p.longFrames}`;
         }
         if(tutorialRef.current){const row=eng.state.zyx.currentRow;const text=row===0?'Add your number to a platform number to make 10. Tap its entire body.':row===1?'Good. The solved platform stays lit. Read the next row.':row===2?'Keep climbing before the time runs out.':'';if(tutorialRef.current.textContent!==text)tutorialRef.current.textContent=text;}
-        if (scoreEl.current) scoreEl.current.textContent = String(eng.state.score);
-        if (comboEl.current) comboEl.current.textContent = String(eng.state.combo);
-        if (timeEl.current) timeEl.current.textContent = `${eng.state.timeLeft.toFixed(1)}s`;
+        if (scoreEl.current && scoreEl.current.textContent!==String(eng.state.score)) scoreEl.current.textContent = String(eng.state.score);
+        if (comboEl.current && comboEl.current.textContent!==String(eng.state.combo)) comboEl.current.textContent = String(eng.state.combo);
+        if (timeEl.current && timeEl.current.textContent!==`${eng.state.timeLeft.toFixed(1)}s`) timeEl.current.textContent = `${eng.state.timeLeft.toFixed(1)}s`;
+        if(inventoryRef.current&&eng.adventure){
+          const a=eng.adventure,energy=inventoryRef.current.querySelector('[data-energy]');
+          const label=`Energy ${a.energy}`;if(energy&&energy.textContent!==label)energy.textContent=label;
+          for(const button of inventoryRef.current.querySelectorAll<HTMLButtonElement>('button[data-power]')){
+            const power=button.dataset.power as 'stabilize'|'time'|'shield';const disabled=!a.canUsePower(eng,power);if(button.disabled!==disabled)button.disabled=disabled;
+          }
+        }
         if (plasmaReadoutRef.current) {
           const view = eng.plasmaPresentation();
           if (view) {
@@ -694,10 +698,10 @@ export default function App() {
       {/* Canvas always present when needed */}
       {(screen === 'playing' || screen === 'cleared' || screen === 'ready') && (<>
         {initialAdventure==='living'&&screen==='playing'&&<button type="button" className="adventure-stabilize" data-ui="true" onClick={()=>{const e=engineRef.current;if(e)e.adventure?.stabilize(e);}}>Stabilize · 2 energy</button>}
-        {(initialAdventure==='world'||initialAdventure==='expedition')&&screen==='playing'&&<div className="adventure-inventory" data-ui="true" aria-label="Adventure powers">
-          <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'stabilize');}}>Stabilize · 2</button>
-          <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'time');}}>Time +2s · 2</button>
-          <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'shield');}}>Shield · 3</button>
+        {(initialAdventure==='world'||initialAdventure==='expedition')&&screen==='playing'&&<div ref={inventoryRef} className="adventure-inventory" data-ui="true" aria-label="Adventure powers"><span data-energy="true">Energy 0</span>
+          <button data-power="stabilize" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'stabilize');}}>Stabilize · 2</button>
+          <button data-power="time" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'time');}}>Time +2s · 2</button>
+          <button data-power="shield" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'shield');}}>Shield · 3</button>
         </div>}
             <canvas
           ref={canvasRef}
@@ -761,9 +765,9 @@ export default function App() {
             <div className="eyebrow">Path of the Numerix</div>
             <h1 className="brand-title">JUMPMATH</h1>
             <p className="lede">Arithmetic fluency under calm pressure.</p>
-            <p className="fine">Ages 7–11 · short home sessions</p><p className="fine">Campaign restoration · {progress.restoredLevels.length}/30 worlds</p>
+            <p className="fine">Ages 7–11 · short home sessions</p><p className="fine">{experience.mode==='adventure'?'Adventure':'Journey'} restoration · {progress.restoredLevels.length}/30 worlds</p>
 
-            <div className="mode-launches">{campaignJourney?<span>Journey · saved campaign</span>:<a href="?experience=journey&scene=sanctuary">Journey look · saved campaign</a>}<a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1">Expedition · experimental</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&level=f1_sum10&tutorial=1">Practice first jump</a></div><details className="mode-launches" data-ui="true"><summary>Experimental worlds &amp; development</summary><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice">Expressive Journey · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=3&connected=1">A Living World · review</a><a href="?composer=1">World Composer</a><p>Review sessions do not save campaign progress.</p></details>
+            <nav className="mode-launches" aria-label="Game experience"><a aria-current={experience.mode==='journey'?'page':undefined} href="?experience=journey&scene=sanctuary">Journey · relaxed recovery</a><a aria-current={experience.mode==='adventure'?'page':undefined} href="?experience=adventure&scene=tidal">Adventure · saved expedition</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&level=f1_sum10&tutorial=1">Practice first jump</a></nav><details className="mode-launches" data-ui="true"><summary>Experimental worlds &amp; development</summary><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1&scene=canopy">Expedition · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=observatory">Observatory · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure · review</a><a href="?composer=1">World Composer</a><p>Journey and Adventure have separate saves. Review sessions never save campaign progress.</p></details>
             <div>
               {progress.resumeSectorId && (
                 <button
