@@ -959,3 +959,5 @@ button {
 .world-skinned{color:var(--jm-text)}.world-skinned .btn-primary,.world-skinned .play-hud button{border-color:var(--jm-accent);color:var(--jm-text)}.world-skinned .play-hud{background:var(--jm-panel);color:var(--jm-text);opacity:var(--jm-hud-opacity)}.world-skinned .brand-title,.world-skinned .eyebrow{color:var(--jm-accent)}
 @media(max-width:420px){.wc-layout{gap:8px}.wc-previews{gap:6px}.wc-toolbar button,.wc-toolbar select{min-height:36px}.wc-field input[type=range]{min-height:28px}.wc-preview canvas{max-height:65dvh}}
 .mode-launches{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.mode-launches a{font:12px system-ui,sans-serif;color:#b8e6e4;border:1px solid #405f72;border-radius:8px;padding:9px;text-decoration:none}
+
+.adventure-stabilize{position:absolute;z-index:30;right:max(8px,env(safe-area-inset-right));bottom:max(64px,calc(env(safe-area-inset-bottom) + 48px));padding:7px 10px;border:1px solid #91cdbd;border-radius:7px;background:#162c36;color:#e9fff4;font:600 12px sans-serif;touch-action:manipulation;}

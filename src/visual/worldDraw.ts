@@ -188,3 +188,23 @@ export function tracePlatform(ctx: CanvasRenderingContext2D, x: number, y: numbe
   ctx.beginPath();
   for (const part of platformParts(shape)) tracePart(ctx,x,y,part);
 }
+
+// Custom authoring slots are background-only; no configuration can obscure actionable answers.
+import {orderedLayers} from '../composer/LayerAssets';
+const rasterCache=new WeakMap<CanvasRenderingContext2D,Map<string,HTMLImageElement>>();
+export function drawExtraLayers(ctx:CanvasRenderingContext2D,world:WorldConfig,ax:number,ay:number,t:number,w:number,h:number){
+ const layers=orderedLayers(world.extraLayers),used=new Set(layers.filter(l=>l.asset==='png'&&l.png).map(l=>l.png));
+ let cache=rasterCache.get(ctx);if(!cache){cache=new Map();rasterCache.set(ctx,cache);}for(const id of cache.keys())if(!used.has(id))cache.delete(id);
+ const wrap=(v:number,r:number)=>((v%r)+r)%r;
+ for(const layer of layers){if(layer.opacity<=0)continue;ctx.save();ctx.globalAlpha=layer.opacity;ctx.fillStyle=layer.color;ctx.strokeStyle=layer.color;ctx.lineWidth=1.1;
+  for(let i=0;i<layer.density;i++){const x=wrap(i*193+ax*layer.parallax+t*.012*layer.drift,w+240)-120,y=wrap(i*239+ay*layer.parallax,h+240)-120,s=48*layer.scale;if(x+s*2<0||x-s*2>w||y+s*2<0||y-s*2>h)continue;
+   if(layer.asset==='png'){if(!layer.png||typeof Image==='undefined')continue;let img=cache.get(layer.png);if(!img){img=new Image();img.src=layer.png;cache.set(layer.png,img);}if(img.complete&&img.naturalWidth>0&&img.naturalHeight>0){const ratio=img.naturalWidth/img.naturalHeight;ctx.drawImage(img,x-s,y-s/ratio,s*2,s*2/ratio);}continue;}
+   ctx.beginPath();
+   if(layer.asset==='arch'){ctx.moveTo(x-s,y+s);ctx.lineTo(x-s,y);ctx.quadraticCurveTo(x,y-s*1.8,x+s,y);ctx.lineTo(x+s,y+s);ctx.stroke();ctx.beginPath();ctx.moveTo(x-s*1.2,y+s);ctx.lineTo(x+s*1.2,y+s);ctx.stroke();}
+   else if(layer.asset==='grove'){ctx.moveTo(x,y+s);ctx.quadraticCurveTo(x+s*.2,y,x-s*.15,y-s);for(const side of [-1,1]){ctx.moveTo(x,y+s*.2);ctx.quadraticCurveTo(x+side*s*.9,y-s*.9,x+side*s*.7,y-s*1.2);ctx.moveTo(x,y-s*.2);ctx.quadraticCurveTo(x+side*s*.5,y-s*.4,x+side*s*.9,y-s*.7);}ctx.stroke();}
+   else if(layer.asset==='observatory'){ctx.arc(x,y,s*.75,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(x,y,s*1.1,s*.34,t*.00012,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(x,y+s*.75);ctx.lineTo(x,y+s*1.1);ctx.lineTo(x-s*.8,y+s*1.1);ctx.stroke();}
+   else if(layer.asset==='ribbons'){ctx.moveTo(x-s*1.5,y);ctx.bezierCurveTo(x-s*.6,y-s*.5,x+s*.6,y+s*.5,x+s*1.5,y);ctx.stroke();}
+   else motif(ctx,layer.asset,x,y,s,t);
+  }ctx.restore();
+ }
+}

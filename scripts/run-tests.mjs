@@ -25,6 +25,7 @@ const suites = [
   'tests/release_a_runtime_suite.ts',
   'tests/composer_suite.ts',
   'tests/auto02_suite.ts',
+  'tests/auto03_suite.ts',
   'tests/composer_interaction_suite.ts',
   'tests/characterization/safety_test.ts',
   'tests/characterization/campaign_math_tape.ts',

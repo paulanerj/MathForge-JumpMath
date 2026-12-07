@@ -95,6 +95,10 @@ export class SoundEngine {
     const m = context.momentum ?? this.momentum;
 
     switch (eventId) {
+      case 'adventure.collect':this.synthPulse(m);break;
+      case 'adventure.shield':this.synthEnter();break;
+      case 'adventure.warning':
+      case 'adventure.expression':this.synthPressure();break;
       case 'world.enter':
         this.synthEnter();
         break;

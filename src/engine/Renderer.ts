@@ -1,12 +1,12 @@
-import {drawAdventurePlatform,drawAdventureHazard,drawAdventureHud} from '../adventure/AdventureDraw';
-import {blobPose,traceBlob,type BlobPose} from '../composer/BlobExpression';
+import {drawAdventurePlatform,drawAdventureHazard,drawAdventureHud,drawAdventureCollapse} from '../adventure/AdventureDraw';
+import {blobPose,traceBlob,type BlobPose,type ExpressionPreview} from '../composer/BlobExpression';
 import { validateWorld, type WorldConfig } from '../composer/WorldConfig';
 import { drawArticulated } from '../composer/CharacterRig';
 import { SeedableMathRng } from '../math/MathRng';
 import { GameEngine } from './GameEngine';
 import { ZyxConfig, DEFAULT_ZYX_CONFIG, getVisualCalibration } from '../config';
 import { realmForLevel, type RealmSpec } from '../visual/realms';
-import { drawSignature, drawWorldPlanes, tracePlatform } from '../visual/worldDraw';
+import { drawSignature, drawWorldPlanes, drawExtraLayers, tracePlatform } from '../visual/worldDraw';
 import { PLATFORM_HALF_WIDTH, PLATFORM_LABEL_BACKING, PLATFORM_OUTLINE_WIDTH, PLATFORM_RING_CENTER } from './PlatformShape';
 import { derivePlasmaPresentation, PLASMA_PRESENTATION, PlasmaPresentation } from './plasmaPresentation';
 
@@ -192,12 +192,15 @@ const ZYX = (() => {
 
     if(pose){pXoff=Math.max(-3,Math.min(3,pose.gazeX));pYoff=Math.max(-Math.max(0,e.rY-e.pupilR),Math.min(Math.max(0,e.rY-e.pupilR),pose.gazeY));}
     [-12, 12].forEach(rawEx => {
+      const eyeOpen=pose?(rawEx<0?pose.eyeLeft:pose.eyeRight):1;
+      const ry=pose?Math.max(.5,e.rY*eyeOpen/Math.max(.12,pose.eyeOpen)):e.rY;
       const ex=rawEx+(pose?.sway??0)*.65;
-      ctx.fillStyle = isOverheating ? 'rgba(255,255,0,0.5)' : e.glow; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX + 4, e.rY + 4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(240,248,255,0.92)'; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX + 1, e.rY + 1, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0a1628'; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX, e.rY, 0, 0, Math.PI * 2); ctx.fill();
-      if(!pose || pose.eyeOpen>.3){ctx.fillStyle = isOverheating ? '#ffff00' : e.pupilCol; ctx.beginPath(); ctx.arc(ex + pXoff, e.yOff + pYoff, e.pupilR, 0, Math.PI * 2); ctx.fill();}
+      ctx.fillStyle = isOverheating ? 'rgba(255,255,0,0.5)' : e.glow; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX + 4, ry + 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(240,248,255,0.92)'; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX + 1, ry + 1, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0a1628'; ctx.beginPath(); ctx.ellipse(ex, e.yOff, e.rX, ry, 0, 0, Math.PI * 2); ctx.fill();
+      if(!pose || eyeOpen>.3){ctx.fillStyle = isOverheating ? '#ffff00' : e.pupilCol; ctx.beginPath(); ctx.arc(ex + pXoff, e.yOff + Math.max(-ry*.45,Math.min(ry*.45,pYoff)), Math.min(e.pupilR,ry*.65), 0, Math.PI * 2); ctx.fill();}
       else {ctx.strokeStyle=pal.outline;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ex-5,e.yOff);ctx.lineTo(ex+5,e.yOff);ctx.stroke();}
+      if(pose){ctx.strokeStyle=pal.outline;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(ex-6,e.yOff-ry-4);ctx.quadraticCurveTo(ex,e.yOff-ry-5+pose.brow,ex+6,e.yOff-ry-4);ctx.stroke();}
     });
 
     // Mouth
@@ -205,7 +208,7 @@ const ZYX = (() => {
     if(pose){
       const mx=pose.sway*.4,my=-53;
       if(pose.mouthOpen>.18){const open=Math.min(8,2+pose.mouthOpen*5);ctx.fillStyle='#10121c';ctx.strokeStyle=pal.outline;ctx.lineWidth=1.3;ctx.beginPath();ctx.ellipse(mx,my,5+pose.mouthOpen*4,open,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,135,128,.8)';ctx.beginPath();ctx.ellipse(mx,my+open*.53,Math.min(5,open*.7),Math.max(1,open*.2),0,0,Math.PI*2);ctx.fill();}
-      else {ctx.strokeStyle=pal.outline;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx-7,my);ctx.quadraticCurveTo(mx,my+(pose.worry?-4:pose.emotion==='delighted'?7:3),mx+7,my);ctx.stroke();}
+      else {ctx.strokeStyle=pal.outline;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx-7,my);ctx.quadraticCurveTo(mx,my+pose.smile,mx+7,my);ctx.stroke();}
     } else if (m.type === 'smile' || m.type === 'frown') {
         ctx.beginPath(); ctx.arc(0, m.y, m.r, m.a0 * Math.PI, m.a1 * Math.PI); ctx.stroke(); 
     } else if (m.type === 'flat') {
@@ -416,6 +419,7 @@ class CelestialBackground {
     const base = realmForLevel(theme);
     const world=skin?{...base,structure:skin.material.structure,accent:skin.material.accent}:base;
     drawWorldPlanes(ctx, world, this.accumX, this.accumY, t, width, height, skin?.layers,skin?.scenery);
+    if(skin)drawExtraLayers(ctx,skin,this.accumX,this.accumY,t,width,height);
 
     // The plasma wall is not painted here. derivePlasmaPresentation owns it. 
 
@@ -502,6 +506,8 @@ export class Renderer {
   config: ZyxConfig;
   lastPlasma: PlasmaPresentationFrame | null = null;
   private skin?:WorldConfig;
+  private expressionPreview?:ExpressionPreview;
+  setExpressionPreview(value?:ExpressionPreview){this.expressionPreview=value;}
   private studioTime=false;
   setWorld(world?:WorldConfig){this.skin=world?validateWorld(world):undefined;}
   setStudioSeed(seed:string){const rng=new SeedableMathRng(seed+':visual');this.background.init(()=>rng.random());this.studioTime=true;}
@@ -553,7 +559,8 @@ export class Renderer {
     }
     // 3. Render High-Fidelity Platforms
     engine.platformManager.platforms.forEach(p => {
-      if (Math.abs(p.y - camY) > height || Math.abs(p.x - camX) > width || engine.adventure?.isCollapsed(p)) return;
+      if (Math.abs(p.y - camY) > height || Math.abs(p.x - camX) > width) return;
+      if(engine.adventure?.isCollapsed(p)){drawAdventureCollapse(ctx,engine,p);return;}
 
       const isMorticianMode = engine.state.status === 'DYING';
       if (engine.state.zyx.currentRow > p.rowIdx && !(skin && engine.presentation.activation(p,skin)>0)) {
@@ -751,7 +758,13 @@ export class Renderer {
 
   private drawCharacter(ctx:CanvasRenderingContext2D,engine:GameEngine,t:number){
     if(this.skin?.character.asset==='articulated')drawArticulated(ctx,engine.state.zyx,engine.presentation.latestAge,t,this.skin.character);
-    else if(this.skin?.character.asset==='expressive'){const pose=blobPose(engine.state.zyx,engine.state.timeLeft/engine.config.gameplay.turnTimeLimit,engine.presentation,this.skin);ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,engine.presentation.timeMs,engine.state.kilonovaDist,pose);}
+    else if(this.skin?.character.asset==='expressive'){
+      const z=engine.state.zyx,hunter=engine.adventure?.orbiter(engine),gap=engine.state.wave?engine.state.wave.y-z.y:null;
+      const awareness=hunter?Math.atan2(hunter.y-(z.y-55),hunter.x-z.x):gap!==null&&gap<engine.config.wave.warningDistance?Math.PI/2:undefined;
+      const pose=blobPose(z,engine.state.timeLeft/engine.config.gameplay.turnTimeLimit,engine.presentation,this.skin,this.expressionPreview,awareness);
+      const mood=this.expressionPreview?(pose.frantic?'critical':pose.panic?'danger':pose.emotion==='delighted'?'thrilled':'content'):z.mood;
+      ZYX.draw(ctx,z,mood,this.expressionPreview?.timeMs??engine.presentation.timeMs,engine.state.kilonovaDist,pose);
+    }
     else ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,t,engine.state.kilonovaDist);
   }
   /** Opaque body follows the exact projected physical crest, including when it is above view. */

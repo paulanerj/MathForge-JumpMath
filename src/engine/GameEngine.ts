@@ -1,4 +1,4 @@
-import {AdventureRuntime} from '../adventure/AdventureRules';
+import {AdventureRuntime,type AdventureVariant} from '../adventure/AdventureRules';
 import {logicalSize,prepareCanvas} from './CanvasSurface';
 import { PresentationTrack } from '../composer/PresentationTrack';
 import { FixedStepClock } from './FixedStepClock';
@@ -76,7 +76,7 @@ export class GameEngine {
   readonly profiler = new FrameProfiler();
   readonly presentation = new PresentationTrack();
   adventure?:AdventureRuntime;
-  enableAdventure(){if(!this.adventure)this.adventure=new AdventureRuntime();}
+  enableAdventure(variant:AdventureVariant='classic'){if(!this.adventure)this.adventure=new AdventureRuntime(variant);}
 
   private visibilityPaused = false;
   private lastPerfReport = 0;
@@ -1036,7 +1036,7 @@ export class GameEngine {
       this.travelPreview = null;
       this.state.zyx.currentRow = this.targetPlatform.rowIdx;
       this.presentation.commit(this.targetPlatform);
-      this.adventure?.onLand(this.targetPlatform);
+      this.adventure?.onLand(this.targetPlatform,this);
       this.state.score++;
       this.state.combo++;
       this.correctInRow++;

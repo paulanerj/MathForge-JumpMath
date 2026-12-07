@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "program": "JM-COM-MASTER-01",
-  "date": "2026-12-05",
+  "date": "2026-12-06",
   "reference": {
     "repository": "paulanerj/MathForge-JumpMath",
     "commit": "b9d6c6a28f50d2f93d9cb7b300a7339abce35fca",
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-02 Expressive Numerix / Adventure Lab R1",
-  "status": "isolated candidate; local targeted tests passed; remote full qualification pending",
+  "candidate": "JM-AUTO-03 Living Numerix R1",
+  "status": "isolated development candidate; local core qualification passed; standard remote gates and owner acceptance separate",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_02.md",
+  "report": "docs/JM_AUTO_03.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -25,7 +25,10 @@
     "composer": "/?composer=1",
     "legacyStudio": "/?levelStudio=1",
     "experimentalFullGame": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice",
-    "adventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=1"
+    "adventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=1",
+    "livingAdventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2",
+    "garden": "/?reviewMode=1&reviewUnlock=1&worldPreset=garden",
+    "observatory": "/?reviewMode=1&reviewUnlock=1&worldPreset=observatory"
   },
-  "parentCandidate": "b1816ffff96760646da65d18c398b3f37ef4feaa"
+  "parentCandidate": "509d1b9d2473fdc1e82ebbafaae5f953a03d0a89"
 }

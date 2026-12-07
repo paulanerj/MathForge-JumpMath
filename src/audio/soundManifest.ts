@@ -18,7 +18,8 @@ export type SoundEventId =
   | 'state.resume'
   | 'ambience.bed'
   | 'momentum.pulse'
-  | 'pressure.tick';
+  | 'pressure.tick'
+  | 'adventure.collect' | 'adventure.shield' | 'adventure.warning' | 'adventure.expression';
 
 export interface SoundEventDef {
   id: SoundEventId;
@@ -39,6 +40,10 @@ export interface SoundEventDef {
 }
 
 export const SOUND_MANIFEST: Record<SoundEventId, SoundEventDef> = {
+  'adventure.collect':{id:'adventure.collect',family:'arrival',bus:'musical',performanceResponsive:true},
+  'adventure.shield':{id:'adventure.shield',family:'transition',bus:'musical',performanceResponsive:false},
+  'adventure.warning':{id:'adventure.warning',family:'momentum',bus:'musical',performanceResponsive:false},
+  'adventure.expression':{id:'adventure.expression',family:'momentum',bus:'musical',performanceResponsive:false},
   'world.enter': {
     id: 'world.enter',
     family: 'transition',

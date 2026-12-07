@@ -1,4 +1,4 @@
-import {adventureFromSearch} from './adventure/AdventureRules';
+import {adventureVariantFromSearch} from './adventure/AdventureRules';
 import {registerCanvas} from './engine/CanvasSurface';
 import { worldPreviewFromSearch } from './composer/PreviewLaunch';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
@@ -82,7 +82,7 @@ const CUSTOM_VECTORS = [
 ];
 
 const initialWorldPreview = (()=>{try{return typeof window==='undefined'?undefined:worldPreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
-const initialAdventure=typeof window!=='undefined'&&adventureFromSearch(window.location.search);
+const initialAdventure=typeof window!=='undefined'?adventureVariantFromSearch(window.location.search):undefined;
 const initialReview = reviewLaunchFromSearch(typeof window === 'undefined' ? '' : window.location.search);
 const initialPlasmaLab = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('plasmaProbe') === '1';
 
@@ -346,7 +346,7 @@ export default function App() {
       registerCanvas(canvasRef.current);
       engineRef.current = new GameEngine(canvasRef.current, schema, createZyxConfig({wave:{plasmaEntranceDelaySeconds:wave.entranceDelaySeconds,plasmaVerticalSpeed:wave.verticalSpeed,baseSpeed:wave.verticalSpeed}}));
       engineRef.current.renderer.setWorld(initialWorldPreview);
-      if(initialAdventure)engineRef.current.enableAdventure();
+      if(initialAdventure)engineRef.current.enableAdventure(initialAdventure);
       engineRef.current.plasmaProbe = plasmaProbe;
       engineRef.current.profiler.enabled = new URLSearchParams(window.location.search).get('perf') === '1';
       setProbeOn(plasmaProbe);
@@ -669,13 +669,14 @@ export default function App() {
   return (
     <div ref={surfaceRef} style={initialWorldPreview?{'--jm-accent':initialWorldPreview.interface.accent,'--jm-panel':initialWorldPreview.interface.panel,'--jm-text':initialWorldPreview.interface.text,'--jm-hud-opacity':initialWorldPreview.interface.hudOpacity} as any:undefined} className={`game-wrapper ${initialWorldPreview?'world-skinned':''} ${screen === 'playing' ? 'is-playing' : ''}`}>
       {/* Canvas always present when needed */}
-      {(screen === 'playing' || screen === 'cleared' || screen === 'ready') && (
-        <canvas
+      {(screen === 'playing' || screen === 'cleared' || screen === 'ready') && (<>
+        {initialAdventure==='living'&&screen==='playing'&&<button type="button" className="adventure-stabilize" data-ui="true" onClick={()=>{const e=engineRef.current;if(e)e.adventure?.stabilize(e);}}>Stabilize · 2 energy</button>}
+            <canvas
           ref={canvasRef}
           width={500}
           height={800}
         />
-      )}
+      </>)}
 
       {screen === 'playing' && showPerf && <div data-ui="true" ref={perfRef} style={{position:'absolute',left:8,bottom:52,zIndex:80,pointerEvents:'none',background:'#000c',color:'#fff',font:'11px monospace',padding:6}}>Measuring frames…</div>}
 
@@ -732,7 +733,7 @@ export default function App() {
             <p className="lede">Arithmetic fluency under calm pressure.</p>
             <p className="fine">Ages 7–11 · short home sessions · not a worksheet, not a casino.</p>
 
-            <div className="mode-launches" data-ui="true"><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice">Expressive Journey</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=1">Adventure Lab</a><a href="?composer=1">World Composer</a></div>
+            <div className="mode-launches" data-ui="true"><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice">Expressive Journey</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure</a><a href="?composer=1">World Composer</a></div>
             <div>
               {progress.resumeSectorId && (
                 <button
