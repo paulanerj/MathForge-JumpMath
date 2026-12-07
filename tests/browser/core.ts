@@ -16,7 +16,9 @@ canvases.forEach((c,i)=>s.addCleanup(bindCanvasInput(c,(x,y)=>s.pointer(i,x,y)))
 const btn=(id:string,fn:()=>void)=>document.querySelector('#'+id)!.addEventListener('click',fn);
 btn('start',()=>s.setPlaying(true));btn('pause',()=>s.setPlaying(false));btn('correct',()=>{s.trigger(true);s.draw()});btn('wrong',()=>{s.trigger(false);s.draw()});
 (window as any).qa={
- authoredScene:async(id:'tidal'|'canopy'|'observatory'|'sanctuary'|'archive',i=0)=>{s.engines[i].renderer.setScenePackage(await loadAuthoredScene(id));s.engines[i].renderer.setWorld(makePreset('lattice'));s.engines[i].draw();},
+ authoredScene:async(id:'tidal'|'canopy'|'observatory'|'sanctuary'|'archive'|'lantern',i=0)=>{s.engines[i].renderer.setScenePackage(await loadAuthoredScene(id));s.engines[i].renderer.setWorld(makePreset('lattice'));s.engines[i].draw();},
+ lifecycleCycle:(ticks:number)=>{const c=document.createElement('canvas');c.width=500;c.height=800;stage.append(c);registerCanvas(c,500,800,1);const x=new ComparisonSession(LEVEL_DATABASE[0],'same-page-cycle',[c],[makePreset('lattice')],defaultEncounter(),'universe');try{for(let i=0;i<ticks;i++)x.step();x.draw();return {ticks,row:x.engines[0].state.zyx.currentRow};}finally{x.dispose();c.remove();}},
+ threatSample:(seconds:number,decision:number)=>{const e=s.engines[0];e.state.wave!.y=e.state.zyx.y+e.config.wave.proximityCollisionDist+e.state.wave!.speed*seconds;e.state.timeLeft=decision;s.draw();},
  skinAll:()=>{s.engines.forEach(e=>e.renderer.setWorld(makePreset('lattice')));s.draw();},
  audioCheck:async()=>{
   // Test tones, not commissioned music. A real AudioContext and decoded WAVs.

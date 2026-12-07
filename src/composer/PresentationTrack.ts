@@ -2,7 +2,7 @@ import type {ExpressionEvent} from './ExpressionTimeline';
 import type { Platform } from '../types';
 import type { WorldConfig } from './WorldConfig';
 /** A bounded presentation ledger of confirmed landings. It never influences math or collisions. */
-export type EnvironmentalReaction='warning'|'collect'|'shield'|'collapse'|'branch'|'awakening'|'sectorAwakening'|'handoff';
+export type EnvironmentalReaction='warning'|'collect'|'shield'|'collapse'|'branch'|'awakening'|'sectorAwakening'|'handoff'|'supportReform';
 export type PresentationEvent=ExpressionEvent|'celebrate'|EnvironmentalReaction;
 export interface TimelineCue {sequence:number;event:PresentationEvent;atMs:number}
 

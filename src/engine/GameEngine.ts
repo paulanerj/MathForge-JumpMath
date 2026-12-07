@@ -729,7 +729,9 @@ export class GameEngine {
 
   /** Plasma contact returns to the last committed landing. It does not open a new math session. */
   private recoverFromPlasma() {
+    const collapsed=this.adventure?.failure==='collapse';
     this.presentation.signal('recover');
+    if(collapsed)this.presentation.signal('supportReform');
     this.adventure?.recover();
     const pose = this.safePose;
     const z = this.state.zyx;

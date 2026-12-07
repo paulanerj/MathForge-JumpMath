@@ -1,7 +1,9 @@
+import {paintPlatformMaterial} from '../visual/MaterialArt';
+import {threatAwareness,expressiveMood,navigationAngle} from '../composer/ThreatAwareness';
 import {objectiveY} from '../composer/ObjectiveLayout';
 import {getPlatformVisualBounds} from './PlatformHitGeometry';
 import {SceneRenderer,type ScenePackage} from '../composer/ScenePackage';
-import {drawAdventurePlatform,drawAdventureHazard,drawAdventureHud,drawAdventureCollapse} from '../adventure/AdventureDraw';
+import {drawAdventurePlatform,drawAdventureHazard,drawAdventureHud,drawAdventureCollapse,drawSupportReformation} from '../adventure/AdventureDraw';
 import {blobPose,traceBlob,type BlobPose,type ExpressionPreview} from '../composer/BlobExpression';
 import { validateWorld, type WorldConfig } from '../composer/WorldConfig';
 import { drawArticulated } from '../composer/CharacterRig';
@@ -49,7 +51,7 @@ const ZYX = (() => {
     let renderY = g.y - 20;
 
     // Mood / Cognitive Panic Jitter
-    if (mood === 'danger') {
+    if (mood === 'danger' && (!pose || pose.panic)) {
        renderY += Math.sin(t * 0.05) * 4; // Faster wobble
     } else if (mood === 'critical') {
        // Panic Dance jitter using high-frequency sine waves
@@ -293,9 +295,7 @@ function drawPlatform(ctx: CanvasRenderingContext2D, p: any, t: number, isMortic
   const borderColor = isImpact ? '#fff' : structure;
 
   ctx.fillStyle = isImpact ? 'rgba(255,255,255,0.35)' : skin ? `${structure}${Math.round(skin.material.fillOpacity*255).toString(16).padStart(2,'0')}` : `${structure}22`;
-  if(skin && skin.material.asset!=='original' && !isImpact){const g=ctx.createLinearGradient(0,p.y-30,0,p.y+30);const alpha=Math.round(skin.material.fillOpacity*255).toString(16).padStart(2,'0');g.addColorStop(0,`${skin.material.asset==='metal'?skin.material.accent:structure}${alpha}`);g.addColorStop(.18,`${structure}${alpha}`);g.addColorStop(.65,`${skin.material.asset==='porcelain'?'#33495c':'#16243a'}${alpha}`);g.addColorStop(1,`#0b1524${alpha}`);ctx.fillStyle=g;}
-  tracePlatform(ctx, p.x, p.y, world.platform);
-  ctx.fill();
+  if(!skin||isImpact||!paintPlatformMaterial(ctx,p.x,p.y,world.platform,skin.material)){tracePlatform(ctx,p.x,p.y,world.platform);ctx.fill();}
   if(skin&&skin.material.labelStyle!=='legacy'&&world.platform==='split'){ctx.fillStyle='#365262';ctx.beginPath();ctx.roundRect(p.x-30,p.y-16,60,32,4);ctx.fill();}
   if (world.platform === 'ring') {
     ctx.beginPath();
@@ -592,6 +592,14 @@ export class Renderer {
         const phase=pending?.levelId===m.levelId?Math.min(1,pending.elapsed/1.1):1;
         ctx.save();ctx.translate(m.anchor.x,m.anchor.y);ctx.strokeStyle=skin?.reaction.energyColor??'#91dfda';ctx.globalAlpha=.22+.5*phase;ctx.lineWidth=2;
         for(let side of [-1,1]){ctx.beginPath();ctx.moveTo(side*56,12);ctx.lineTo(side*56,-60*phase);ctx.quadraticCurveTo(side*52,-91*phase,side*27,-105*phase);ctx.stroke();ctx.beginPath();ctx.arc(side*56,-60*phase,4+4*phase,0,Math.PI*2);ctx.stroke();}
+        // A single illumination color flows outward from the committed support.
+        // Architecture is behind platforms and never changes collision geometry.
+        if(skin&&pending?.levelId===m.levelId){
+          const u=Math.min(1,pending.elapsed/1.4),bloom=Math.sin(Math.PI*u);
+          ctx.globalAlpha=.45*bloom;ctx.shadowColor=skin.reaction.energyColor;ctx.shadowBlur=16*bloom;ctx.lineWidth=2;
+          for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*48,0);ctx.bezierCurveTo(side*75,-20,side*85,-65*u,side*65,-150*u);ctx.stroke();}
+          for(let i=0;i<3;i++){const r=26+u*(36+i*24);ctx.beginPath();ctx.ellipse(0,-10-u*60,r,r*.24,0,0,Math.PI*2);ctx.stroke();}ctx.shadowBlur=0;
+        }
         if(engine.adventure?.variant==='universe'&&pending?.levelId===m.levelId&&engine.presentation.eventAge('sectorAwakening')!==null){
           ctx.globalAlpha=.35*phase;ctx.lineWidth=1.5;
           for(let ring=1;ring<=3;ring++){ctx.beginPath();ctx.ellipse(0,-100*phase,25+ring*35*phase,14+ring*18*phase,0,0,Math.PI*2);ctx.stroke();}
@@ -616,6 +624,7 @@ export class Renderer {
       drawPlatform(ctx,p,t,isMorticianMode,engine.targetPlatform,world,skin,labelAlpha,skin?engine.presentation.activation(p,skin):0);
       ctx.globalAlpha = 1.0;
       drawAdventurePlatform(ctx,engine,p);
+      drawSupportReformation(ctx,engine,p);
     });
     drawAdventureHazard(ctx,engine);
 
@@ -807,11 +816,17 @@ export class Renderer {
   private drawCharacter(ctx:CanvasRenderingContext2D,engine:GameEngine,t:number){
     if(this.skin?.character.asset==='articulated')drawArticulated(ctx,engine.state.zyx,engine.presentation.latestAge,t,this.skin.character);
     else if(this.skin?.character.asset==='expressive'){
-      const z=engine.state.zyx,hunter=engine.adventure?.orbiter(engine),gap=engine.state.wave?engine.state.wave.y-z.y:null;
-      const awareness=hunter?Math.atan2(hunter.y-(z.y-55),hunter.x-z.x):gap!==null&&gap<engine.config.wave.warningDistance?Math.PI/2:undefined;
-      const pose=blobPose(z,engine.state.timeLeft/engine.config.gameplay.turnTimeLimit,engine.presentation,this.skin,this.expressionPreview,awareness);
-      const mood=this.expressionPreview?(pose.frantic?'critical':pose.panic?'danger':['delighted','excited','celebrating','relieved'].includes(pose.emotion)?'thrilled':'content'):z.mood;
-      ZYX.draw(ctx,z,mood,this.expressionPreview?.timeMs??engine.presentation.timeMs,engine.state.kilonovaDist,pose);
+      const z=engine.state.zyx,hunter=engine.adventure?.orbiter(engine);
+      const threat=threatAwareness(engine,this.skin.character.plasmaUrgencySeconds);
+      const awareness=threat.source==='plasma'||threat.source==='support'&&threat.ratio>.75?Math.PI/2:hunter&&Math.hypot(hunter.x-z.x,hunter.y-z.y+55)<120?Math.atan2(hunter.y-(z.y-55),hunter.x-z.x):threat.direction;
+      const pose=blobPose(z,threat.ratio,engine.presentation,this.skin,this.expressionPreview,awareness,this.expressionPreview?undefined:threat);
+      const mood=expressiveMood(pose);
+      // Never allow a legacy timer-derived target angle or bark to leak into the expressive rig.
+      // The visual copy is not a modification of authoritative state or replay.
+      const point=pose.frantic&&(!this.expressionPreview||this.expressionPreview.threat)?navigationAngle(this.expressionPreview?.threat??threat,true):undefined;
+      // Facial expression and gesture convey hesitation without a speech bubble covering answers.
+      const bark=undefined;
+      ZYX.draw(ctx,{...z,targetAngle:point,bark},mood,this.expressionPreview?.timeMs??engine.presentation.timeMs,engine.heat>.35?0:100,pose);
     }
     else ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,t,engine.state.kilonovaDist);
   }

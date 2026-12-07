@@ -1,3 +1,4 @@
+import {physicalUrgency} from '../composer/ThreatAwareness';
 import {defaultEncounter,validateEncounter,type EncounterProfile} from './EncounterProfile';
 import type {GameEngine} from '../engine/GameEngine';
 import type {Platform} from '../types';
@@ -163,7 +164,7 @@ export class AdventureRuntime {
   const remaining=this.remaining();
   if(!z.jumping&&!z.bouncing&&!z.falling&&remaining===0){this.fail(e,'collapse');return;}
   if(this.living&&!z.jumping&&!z.bouncing&&!z.falling&&remaining!==null&&remaining<=1.5&&!this.warningSent){this.warningSent=true;e.presentation.signal('warning');e.audio.play('adventure.warning');}
-  if(this.living&&!z.jumping&&!z.bouncing&&!z.falling){const ratio=e.state.timeLeft/e.config.gameplay.turnTimeLimit;const cue=ratio<=.2?2:ratio<=.35?1:ratio<=.6?0:null;if(cue!==null&&cue!==this.lastCue){this.lastCue=cue;e.audio.play('adventure.expression');}}
+  if(this.living&&!z.jumping&&!z.bouncing&&!z.falling){const ratio=physicalUrgency(e).ratio;const cue=ratio<=.2?2:ratio<=.35?1:ratio<=.6?0:null;if(cue!==this.lastCue){this.lastCue=cue;if(cue!==null)e.audio.play('adventure.expression');}}
   if(!z.jumping&&!z.bouncing&&!z.falling&&this.checkedRow!==z.currentRow){this.checkedRow=z.currentRow;this.ensureFair(e);}
  }
  contact(e:GameEngine){if(e.state.status!=='playing'||!e.state.zyx.jumping)return false;

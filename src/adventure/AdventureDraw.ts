@@ -24,9 +24,28 @@ function gem(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,faceted=fal
 export function drawAdventureHazard(ctx:CanvasRenderingContext2D,e:GameEngine){const a=e.adventure;if(!a)return;
  for(const g of a.routeObjects(e)){ctx.save();ctx.globalAlpha=.9;if(g.bonus){ctx.strokeStyle='#fff0b5';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(g.x,g.y,g.r+5,0,Math.PI*2);ctx.stroke();}gem(ctx,g.x,g.y,g.r,a.variant==='universe');ctx.restore();}
  for(const o of a.hazards(e)){const art=HUNTER_ART[o.path];const gaze=Math.atan2(e.state.zyx.y-44-o.y,e.state.zyx.x-o.x);ctx.save();ctx.translate(o.x,o.y);ctx.scale(o.r/19,o.r/19);ctx.fillStyle=art.body;ctx.strokeStyle=art.edge;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,19,19*art.aspect,0,0,Math.PI*2);ctx.fill();ctx.stroke();
- if(a.variant==='universe'){ctx.save();ctx.globalAlpha=.4;ctx.strokeStyle=art.edge;ctx.lineWidth=1.4;ctx.beginPath();ctx.ellipse(0,-2,14,9*art.aspect,0,Math.PI,Math.PI*2);ctx.stroke();ctx.restore();}
+ if(a.variant==='universe'){
+  // Each inhabitant has a distinct material and silhouette; all are presentation-only.
+  ctx.save();ctx.strokeStyle=art.edge;ctx.lineWidth=1.4;const pulse=Math.sin(a.time*7);
+  if(o.path==='ellipse'){ctx.globalAlpha=.65;ctx.beginPath();ctx.ellipse(0,0,14,7+2*pulse,0,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(0,-11,3,0,Math.PI*2);ctx.fillStyle=art.edge;ctx.fill();}
+  else if(o.path==='figure-eight'){ctx.fillStyle=art.edge;ctx.globalAlpha=.65;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*13,1);ctx.quadraticCurveTo(side*(24+2*pulse),-19,side*9,-10);ctx.closePath();ctx.fill();}}
+  else if(o.path==='patrol'){ctx.globalAlpha=.55;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*9,-9);ctx.quadraticCurveTo(i*11,0,i*8,9);ctx.stroke();}}
+  else{ctx.globalAlpha=.55;for(let i=0;i<6;i++){const phi=i*Math.PI/3;ctx.beginPath();ctx.ellipse(Math.cos(phi)*12,Math.sin(phi)*8,6,3,phi,0,Math.PI*2);ctx.stroke();}}
+  ctx.restore();
+ }
  for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*13,0);ctx.quadraticCurveTo(side*27*art.wing,Math.sin(a.time*12)*8,side*25*art.wing,-9);ctx.stroke();ctx.fillStyle='#fff5de';ctx.beginPath();ctx.arc(side*7,-3,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#40252c';ctx.beginPath();ctx.arc(side*7+Math.cos(gaze)*1.5,-3+Math.sin(gaze)*1.2,2,0,Math.PI*2);ctx.fill();}ctx.restore();}
 }
 export function drawAdventureHud(ctx:CanvasRenderingContext2D,e:GameEngine,w:number){const a=e.adventure;if(!a)return;ctx.save();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff0d2';const remaining=a.remaining();ctx.fillText(`${a.branching?'BRANCHING':'ADVENTURE'} · ENERGY ${a.energy} · ${a.world?`CHAIN ${a.chain} · `:''}${remaining===null?'':`BREAK ${remaining.toFixed(1)}s · `}FALLS ${a.failures}`,w/2,22);ctx.restore();}
 /** Collapse debris exists only during the authoritative recovery, bounded to six pieces. */
 export function drawAdventureCollapse(ctx:CanvasRenderingContext2D,e:GameEngine,p:Platform){if(!e.adventure?.living)return;const t=Math.max(0,Math.min(1,e.state.zyx.voidT??0));ctx.save();ctx.globalAlpha=1-t;ctx.fillStyle='#c69d7b';for(let i=0;i<6;i++){ctx.save();ctx.translate(p.x+(i-2.5)*16+(i-2.5)*t*14,p.y+t*t*80);ctx.rotate((i-2.5)*t);ctx.fillRect(-7,-5,14,10);ctx.restore();}ctx.restore();}
+
+/** Reassembled support is already authoritative at recovery. The fragments are a
+ * cosmetic inward animation; they never delay the next selectable answer. */
+export function drawSupportReformation(ctx:CanvasRenderingContext2D,e:GameEngine,p:Platform){
+ if(e.adventure?.support!==p.id||e.state.status!=='playing')return;
+ const age=e.presentation.eventAge('supportReform');if(age===null||age>=550)return;
+ const u=Math.max(0,Math.min(1,age/550));const remaining=(1-u)**2;
+ ctx.save();ctx.globalAlpha=Math.sin(Math.PI*u)*.8;ctx.strokeStyle='#d4efe2';ctx.fillStyle='#acd6c7';ctx.lineWidth=1.5;
+ for(let i=0;i<6;i++){const x=(i-2.5)*16;ctx.save();ctx.translate(p.x+x*(1+remaining),p.y+remaining*(32+4*i));ctx.rotate((i-2.5)*remaining*.35);ctx.fillRect(-6,-3,12,6);ctx.restore();}
+ ctx.beginPath();ctx.ellipse(p.x,p.y,42+remaining*32,12+remaining*18,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+}

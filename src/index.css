@@ -973,3 +973,6 @@ button {
 
 /* Shared inventory state: unavailable actions are clearly visible but do not consume input. */
 .adventure-inventory{align-items:center;flex-wrap:wrap;justify-content:center}.adventure-inventory [data-energy]{font:600 11px system-ui;color:#ffe6b0;padding:0 4px}.adventure-inventory button:disabled{opacity:.43;cursor:default}.adventure-inventory button:focus-visible,.mode-launches a:focus-visible{outline:2px solid #b8e6e4;outline-offset:2px}.mode-launches a[aria-current=page]{background:#214453;border-color:#91bcb7;color:#efffff}
+
+/* AUTO-09: keep the controls compact while retaining a comfortable touch target. */
+@media(max-width:600px){.world-skinned .adventure-inventory{max-width:calc(100% - 12px);padding:4px;gap:3px;border:1px solid #526d6b;background:#102631ed}.world-skinned .adventure-inventory button{min-height:44px;padding:7px 6px;font-size:11px}.world-skinned .adventure-inventory [data-energy]{font-variant-numeric:tabular-nums;white-space:nowrap}.world-skinned .mode-launches a{min-height:44px;display:flex;align-items:center}}

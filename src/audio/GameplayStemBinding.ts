@@ -13,7 +13,9 @@ export function gameplayStemMix(engine:GameEngine,weights:StemWeights,profile?:A
  const support=engine.adventure?.remaining();const supportPressure=support==null?0:1-Math.max(0,Math.min(1,support/5));
  const pressure=Math.max(timerPressure,plasmaPressure,supportPressure);
  const fluency=Math.max(Math.min(1,state.combo/6),engine.adventure?.fluency??0);
- const achievement=state.status==='level_complete'?1:0;
+ // The same simulation-clock completion cue drives the architectural awakening.
+ const age=engine.presentation.eventAge('celebrate');
+ const achievement=state.status==='level_complete'?(age===null?1:Math.max(0,Math.min(1,age/280,1.2-age/3500))):0;
  return profile?arrangementMix(profile,pressure*weights.pressure,fluency*weights.fluency,achievement*weights.achievement):adaptiveStemMix(pressure,fluency,achievement,weights);
 }
 export class GameplayStemBinding {
