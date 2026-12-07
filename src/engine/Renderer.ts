@@ -318,10 +318,11 @@ function drawPlatform(ctx: CanvasRenderingContext2D, p: any, t: number, isMortic
   if(labelStyle==='legacy'){ctx.fillStyle='rgba(0,0,0,0.55)';const backing=PLATFORM_LABEL_BACKING;if(backing.kind==='rect')ctx.fillRect(p.x+backing.x,p.y+backing.y,backing.width,backing.height);}
   ctx.fillStyle = isImpact ? '#000' : skin?.material.labelColor ?? '#f4f7ff';
   ctx.font = labelStyle==='legacy'?`bold ${skin?.material.labelSize ?? 33}px 'Orbitron',sans-serif`:`700 ${skin?.material.labelSize??30}px system-ui,sans-serif`;
+  if(p.displayText!==undefined)ctx.font='700 24px system-ui,sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if(labelStyle==='engraved'&&!isImpact){ctx.strokeStyle='#102532';ctx.lineWidth=skin?.material.labelOutline??2;ctx.lineJoin='round';if(ctx.lineWidth>0)ctx.strokeText(p.val.toString(),p.x,p.y,hw*1.4);}
-  ctx.fillText(p.val.toString(), p.x, p.y, hw * 1.4);
+  if(labelStyle==='engraved'&&!isImpact){ctx.strokeStyle='#102532';ctx.lineWidth=skin?.material.labelOutline??2;ctx.lineJoin='round';if(ctx.lineWidth>0)ctx.strokeText((p.displayText??p.val.toString()),p.x,p.y,hw*1.4);}
+  ctx.fillText((p.displayText??p.val.toString()), p.x, p.y, hw * 1.4);
   ctx.textBaseline = 'alphabetic';
   ctx.restore();
 }
@@ -466,7 +467,7 @@ class CelestialBackground {
     ctx.globalAlpha = 1;
   }
   
-  drawForegroundDebris(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, skin?:WorldConfig) {
+  drawForegroundDebris(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, skin?:WorldConfig, protectedAreas:readonly {minX:number;maxX:number;minY:number;maxY:number}[]=[]) {
       if(skin?.layers.foreground.enabled===false)return;
       // Layer 3: Foreground Energy Debris (1.5x)
       ctx.fillStyle = 'rgba(10, 15, 30, 0.4)';
@@ -485,6 +486,7 @@ class CelestialBackground {
           if (dy < -400) dy += 2500;
 
           if (dy > height + 200 || dx > width + 200 || dx < -200) return;
+          const radius=deb.sz*1.6+14;if(protectedAreas.some(b=>dx+radius>=b.minX&&dx-radius<=b.maxX&&dy+radius>=b.minY&&dy-radius<=b.maxY))return;
           if (dx > width * 0.22 && dx < width * 0.78 && dy > height * 0.2 && dy < height * 0.8) return;
 
           ctx.save();
@@ -556,7 +558,7 @@ export class Renderer {
     const world=skin?{...baseWorld,structure:skin.material.structure,accent:skin.material.accent}:baseWorld;
     const gap = engine.state.wave ? engine.state.wave.y - engine.state.zyx.y : 9999;
     drawSignature(ctx, world, t, width, height, gap < this.config.wave.warningDistance);
-    this.sceneRenderer.draw(ctx,camX,camY,Math.min(1,engine.state.zyx.currentRow/engine.WIN_CONDITION),t);
+    this.sceneRenderer.draw(ctx,camX-engine.worldOrigin.x,camY-engine.worldOrigin.y,Math.min(1,engine.state.zyx.currentRow/engine.WIN_CONDITION),t);
 
     // Restored levels illuminate the next environment without changing world geometry.
     if(engine.connectedJourney){
@@ -579,6 +581,17 @@ export class Renderer {
 
     if(skin?.reaction.path && skin.reaction.activation){
       const path=engine.presentation.path();ctx.save();ctx.strokeStyle=skin.reaction.energyColor;ctx.globalAlpha=.65;ctx.lineWidth=skin.reaction.pathWidth;ctx.shadowColor=skin.reaction.energyColor;ctx.shadowBlur=skin.reaction.glow*.5;ctx.beginPath();path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.restore();
+    }
+    // A fixed world-space landmark survives the completed-level handoff. Its
+    // animation is presentation-only; the accepted Plasma still occludes it.
+    if(engine.spatialContinuity){
+      const pending=engine.continuity.pending;const marks=engine.continuity.landmarks;
+      if(pending)marks.push({levelId:pending.levelId,anchor:pending.anchor});
+      for(const m of marks){if(Math.abs(m.anchor.y-camY)>height||Math.abs(m.anchor.x-camX)>width)continue;
+        const phase=pending?.levelId===m.levelId?Math.min(1,pending.elapsed/1.1):1;
+        ctx.save();ctx.translate(m.anchor.x,m.anchor.y);ctx.strokeStyle=skin?.reaction.energyColor??'#91dfda';ctx.globalAlpha=.22+.5*phase;ctx.lineWidth=2;
+        for(let side of [-1,1]){ctx.beginPath();ctx.moveTo(side*56,12);ctx.lineTo(side*56,-60*phase);ctx.quadraticCurveTo(side*52,-91*phase,side*27,-105*phase);ctx.stroke();ctx.beginPath();ctx.arc(side*56,-60*phase,4+4*phase,0,Math.PI*2);ctx.stroke();}
+        ctx.restore();}
     }
     // 3. Render High-Fidelity Platforms
     engine.platformManager.platforms.forEach(p => {
@@ -706,7 +719,9 @@ export class Renderer {
     }
     
     // Foreground Debris (Draws above the world space but responds to parallax)
-    this.background.drawForegroundDebris(ctx, width, height, t,skin);
+    const protectedAreas=skin&&skin.material.labelStyle!=='legacy'?engine.platformManager.platforms.filter(p=>!p.shattered&&p.rowIdx===engine.state.zyx.currentRow+1).map(p=>{const b=getPlatformVisualBounds(p,world.platform),dx=width/2-camX,dy=height/2-camY;return {minX:b.minX+dx-12,maxX:b.maxX+dx+12,minY:b.minY+dy-12,maxY:b.maxY+dy+(p.route?44:12)};}):[];
+    if(skin&&skin.material.labelStyle!=='legacy'){const z=engine.state.zyx;protectedAreas.push({minX:z.x+width/2-camX-48,maxX:z.x+width/2-camX+48,minY:z.y+height/2-camY-155,maxY:z.y+height/2-camY+12});}
+    this.background.drawForegroundDebris(ctx, width, height, t,skin,protectedAreas);
     if(skin?.plasma.opaque && plasma && plasma.physical.screenY<height && engine.state.impactFlash<=0) this.paintOpaqueBody(ctx,plasma.physical.screenY,width,height,t,skin.plasma.bodyColor);
 
     // 5b. Operation label (Layer 2) — compact plaque; not competing with ambient number
@@ -949,7 +964,7 @@ export class Renderer {
       ctx.save();ctx.font=`700 ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
       const projection=this.lastWorldProjection,dx=width/2-engine.camera.x+(projection?.shakeX??0),dy=height/2-engine.camera.y+(projection?.shakeY??0);
       const shape=realmForLevel(engine.state.schema.theme).platform;
-      const occupied=engine.platformManager.platforms.filter(p=>!p.shattered&&p.rowIdx>=engine.state.zyx.currentRow&&p.rowIdx<=nextRow+1).map(p=>{const b=getPlatformVisualBounds(p,shape);return {minX:b.minX+dx,maxX:b.maxX+dx,minY:b.minY+dy,maxY:b.maxY+dy};});
+      const occupied=engine.platformManager.platforms.filter(p=>!p.shattered&&p.rowIdx>=engine.state.zyx.currentRow&&p.rowIdx<=nextRow+1).map(p=>{const b=getPlatformVisualBounds(p,shape);return {minX:b.minX+dx,maxX:b.maxX+dx,minY:b.minY+dy,maxY:b.maxY+dy+(p.route?40:0)};});
       const z=engine.state.zyx;occupied.push({minX:z.x+dx-45,maxX:z.x+dx+45,minY:z.y+dy-145,maxY:z.y+dy+8});
       const y=objectiveY(width,height,ctx.measureText(text).width,size,40+this.skin.hud.goalOffset*.3,occupied);
       ctx.strokeStyle='#102532';ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeText(text,width/2,y);ctx.fillStyle='#dff8ef';ctx.fillText(text,width/2,y);ctx.restore();return;

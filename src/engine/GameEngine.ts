@@ -1,3 +1,5 @@
+import type {EncounterProfile} from '../adventure/EncounterProfile';
+import {WorldContinuity} from '../session/WorldContinuity';
 import {AdventureRuntime,type AdventureVariant} from '../adventure/AdventureRules';
 import {logicalSize,prepareCanvas,unregisterCanvas} from './CanvasSurface';
 import { PresentationTrack } from '../composer/PresentationTrack';
@@ -47,6 +49,7 @@ export class GameEngine {
   }
 
   onLevelComplete?: () => void;
+  onContinuationReady?:()=>void;
   /** Dev-only. Commercial play leaves this false. */
   plasmaProbe = false;
   /** Probe-only. Freezes simulation so player and camera can be moved alone. */
@@ -76,9 +79,14 @@ export class GameEngine {
   readonly profiler = new FrameProfiler();
   readonly presentation = new PresentationTrack();
   connectedJourney=false;
+  spatialContinuity=false;
+  readonly continuity=new WorldContinuity();
+  worldOrigin={x:0,y:0};
+  /** Only a completed level may open the next anchored route. */
+  prepareContinuation(nextId:string){if(!this.spatialContinuity||this.state.status!=='level_complete')return false;const ok=this.continuity.begin(this.state.schema.id,nextId,this.state.zyx,this.camera);if(ok)this.presentation.signal('awakening');return ok;}
   readonly restoredWorlds=new Set<string>();
   adventure?:AdventureRuntime;
-  enableAdventure(variant:AdventureVariant='classic'){if(!this.adventure)this.adventure=new AdventureRuntime(variant);}
+  enableAdventure(variant:AdventureVariant='classic',profile?:EncounterProfile){if(this.adventure)return;if(variant==='branching'&&(this.state.zyx.currentRow!==0||this.state.zyx.jumping||this.state.score!==0))throw Error('Branching requires a fresh level');this.adventure=new AdventureRuntime(variant,profile);if(variant==='branching'){this.mathEngine.setRouteAware(true);this.init();}}
 
   private visibilityPaused = false;
   private lastPerfReport = 0;
@@ -462,7 +470,7 @@ export class GameEngine {
     const speed = this.config.wave.plasmaVerticalSpeed ?? this.config.wave.baseSpeed;
     const viewportHeight = logicalSize(this.canvas).height || 800;
     const initialCameraY = -this.config.camera.targetOffsetY;
-    return (viewportHeight / 2) + initialCameraY + (speed * delay);
+    return this.worldOrigin.y + (viewportHeight / 2) + initialCameraY + (speed * delay);
   }
 
   initializePlasmaForNewLevel(): void {
@@ -588,6 +596,9 @@ export class GameEngine {
   }
 
   restart() {
+    this.continuity.cancel();
+    this.onContinuationReady=undefined;
+    this.targetPlatform=null;
     this.presentation.reset();
     this.adventure?.reset();
     this.clock.reset();
@@ -602,8 +613,8 @@ export class GameEngine {
     this.state.flowState = false;
     const z = this.state.zyx;
     z.currentRow = 0;
-    z.x = 0;
-    z.y = 0;
+    z.x = this.worldOrigin.x;
+    z.y = this.worldOrigin.y;
     z.jumping = false;
     z.t = 0;
     z.sx = 1;
@@ -613,7 +624,7 @@ export class GameEngine {
     z.trail = [];
     z.targetAngle = undefined;
     z.bark = undefined;
-    this.platformManager = new PlatformManager(this.config.platform);
+    this.platformManager = new PlatformManager(this.config.platform,this.worldOrigin);
     this.challengeTrace.reset();
     const session = this.mathEngine.initializeSession(this.state.schema, this.config.platform.initialSpawnRows);
     z.val = session.initialZyxVal;
@@ -631,13 +642,14 @@ export class GameEngine {
     this.initializePlasmaForNewLevel();
     const initPv = this.state.schema.progressionVector;
     const initMag = Math.hypot(initPv.x, initPv.y) || 1;
-    this.camera.x = initPv.x !== 0 ? 0.5 * (initPv.x / initMag) * this.platformManager.gapY : 0;
-    this.camera.y = 0;
+    this.camera.x = this.worldOrigin.x+(initPv.x !== 0 ? 0.5 * (initPv.x / initMag) * this.platformManager.gapY : 0);
+    this.camera.y = this.worldOrigin.y;
     this.completionPosted = false;
     this.calibrationFrozen = false;
     this.persona.reset();
     this.audio.init();
     this.audio.play('ambience.bed');
+    if(this.spatialContinuity&&this.continuity.landmarks.length){const p:Platform={id:'r0_bridge',rowIdx:0,x:this.worldOrigin.x,y:this.worldOrigin.y,width:this.config.platform.width,height:this.config.platform.height,val:z.val,isCorrect:true,displayText:''};this.platformManager.platforms.unshift(p);this.presentation.restoreAnchor(p);}
     this.captureSafePose();
     this.evaluateActionableRowFraming();
     this.reformT = 1;
@@ -757,9 +769,18 @@ export class GameEngine {
   }
 
   loadSchema(schema: LevelSchema) {
+    const pending=this.continuity.pending;
+    if(this.spatialContinuity&&pending?.nextId===schema.id&&!this.continuity.ready)return;
+    const ticket=this.spatialContinuity&&this.state.status==='level_complete'?this.continuity.consume(this.state.schema.id,schema.id):null;
+    if(!ticket)this.continuity.reset();
+    this.worldOrigin=ticket?{...ticket.anchor}:{x:0,y:0};
     this.state.schema = schema;
     this.state.activeLevelId = schema.id;
     this.restart();
+    if(ticket){
+      // Reuse the exact completed support position as the new level's entry support.
+      this.camera.x=ticket.camera.x;this.camera.y=ticket.camera.y;this.frameDecision();
+    }
   }
 
   triggerDeath(type: 'wave' | 'void', cause?: 'wave' | 'timer') {
@@ -991,7 +1012,8 @@ export class GameEngine {
         else this.respawn();
       }
     } else if (this.state.status === 'level_complete') {
-      // React owns the clear card. The world stays frozen.
+      // The transition presentation may awaken a landmark; no math or physical wave updates.
+      if(this.continuity.advance(dt))this.onContinuationReady?.();
     }
   }
 

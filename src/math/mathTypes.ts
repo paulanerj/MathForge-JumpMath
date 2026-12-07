@@ -1,3 +1,4 @@
+import type {RouteChoice} from './RouteChallenge';
 export type MathModeId = 'SUM_TO' | 'SKIP_COUNT' | string;
 
 export type MathErrorModel =
@@ -31,6 +32,7 @@ export interface MathAnswerOption {
   value: number | string;
   isCorrect: boolean;
   errorModel?: MathErrorModel;
+  route?: RouteChoice;
   metadata?: Record<string, unknown>;
 }
 

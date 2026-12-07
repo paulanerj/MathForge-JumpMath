@@ -42,6 +42,9 @@ export function pressureFace(ratio:number,k:WorldConfig['character']):Face{
 /** Independently phased regional movement: compress at take-off, extend head/waist,
  * follow with base, absorb the impact. No physics coordinates are modified. */
 export function flightMotion(progress:number){const u=clamp(progress);return {compress:Math.sin(Math.PI*clamp(u/.22))*(u<.22?1:0),extend:Math.sin(Math.PI*clamp((u-.12)/.7))*(u>.12&&u<.82?1:0),settle:ease((u-.72)/.28)};}
+/** Lower contour follows the waist rather than being scaled with the head.
+ * The rear/base stays planted visually during landing, then recoils and settles. */
+export function bodyFollowThrough(flight:number,landing:number|null){const u=clamp(flight);const pulse=(at:number,width:number)=>Math.sin(Math.PI*clamp((u-at)/width));const f=pulse(.12,.30)*7-pulse(.38,.36)*5;const l=landing===null?0:Math.sin(Math.PI*clamp(landing/.5))*8-Math.sin(Math.PI*clamp((landing-.5)/.5))*3;return {base:f+l,tailLean:pulse(.22,.45)*4-l*.15};}
 
 /** Preview is a local rendering override, never an engine mutation. Actual countdown keeps priority. */
 export function blobPose(z:EntityState,remainingRatio:number,track:PresentationTrack,c:WorldConfig,preview?:ExpressionPreview,awarenessAngle?:number){
@@ -65,11 +68,11 @@ export function blobPose(z:EntityState,remainingRatio:number,track:PresentationT
  else if(!preview&&emotion==='celebrating')face=mix(lib.relieved,lib.celebrating,(clearAge??0)/260);
  // Environmental signals are transient visual reactions; pressure and flight retain priority.
  if(!preview&&!airborne&&!z.falling&&!z.bouncing&&ratio>k.franticAt){
-  const warning=track.eventAge('warning'),shield=track.eventAge('shield'),collect=track.eventAge('collect'),collapse=track.eventAge('collapse');
+  const warning=track.eventAge('warning'),shield=track.eventAge('shield'),collect=track.eventAge('collect'),collapse=track.eventAge('collapse'),branch=track.eventAge('branch'),awakening=track.eventAge('awakening');
   const envelope=(age:number|null,duration:number)=>age===null||age>=duration?0:Math.sin(Math.PI*clamp(age/duration));
   const danger=Math.max(envelope(warning,580),envelope(collapse,460));
   if(danger>0)face=mix(face,lib.startled,danger*.72);
-  else if(ratio>k.panicAt){const relief=envelope(shield,640),joy=envelope(collect,430);face=mix(face,relief>joy?lib.relieved:lib.delighted,Math.max(relief,joy)*.75);}
+  else if(ratio>k.panicAt){const relief=envelope(shield,640),joy=Math.max(envelope(collect,430),envelope(branch,900),envelope(awakening,1400));face=mix(face,relief>joy?lib.relieved:lib.delighted,Math.max(relief,joy)*.75);}
  }
  const flying=airborne?Math.sin(progress*Math.PI):0;const motor=airborne?flightMotion(progress):{compress:0,extend:0,settle:0};
  const angle=z.jumping?Math.atan2(z.target.y-z.y,z.target.x-z.x):z.targetAngle??awarenessAngle??(-Math.PI/2+Math.sin(t*.0018)*.8);
@@ -84,15 +87,16 @@ export function blobPose(z:EntityState,remainingRatio:number,track:PresentationT
  const mt=c.motionTracks,landing=landAge===null?1:clamp((landAge-c.timeline.land.delayMs)/Math.max(1,c.timeline.land.durationMs));
  const head=airborne?sampleMotion(mt.launchHead,progress):sampleMotion(mt.landHead,landing);
  const middle=airborne?sampleMotion(mt.launchWaist,progress):sampleMotion(mt.landWaist,landing);
+ const follow=bodyFollowThrough(airborne?progress:1,landAge===null||airborne?null:landing);
  const pressureEyes=!airborne&&worry?sampleMotion(mt.pressureEyes,urgency):0;
  const pressureMouth=!airborne&&worry?sampleMotion(mt.pressureMouth,urgency):0;
  const eye=clamp(face.eye+wrong*.1+pressureEyes*.12,.12,1.5),eyeLeft=eye*(frantic?1:blinkAt(t,k.blinkMs,0)),eyeRight=eye*(frantic?1:blinkAt(t,k.blinkMs,90));
  const mouthOpen=clamp(face.mouth+wrong*.18+flying*.08+pressureMouth*.24,0,1)*k.mouth;
- return {tint:k.color,emotion,urgency,frantic,panic,worry,sway,top:clamp(top+head*10*wave,-24,25),cheek,shoulder,waist:clamp(waist+middle*7*wave,-13,13),eyeOpen:(eyeLeft+eyeRight)/2,eyeLeft,eyeRight,gazeX,gazeY,mouthOpen,smile:face.smile,brow:face.brow,land,wrong,recover,launch};
+ return {base:clamp(follow.base*wave,-8,10),tailLean:clamp(follow.tailLean*wave,-5,5),tint:k.color,emotion,urgency,frantic,panic,worry,sway,top:clamp(top+head*10*wave,-24,25),cheek,shoulder,waist:clamp(waist+middle*7*wave,-13,13),eyeOpen:(eyeLeft+eyeRight)/2,eyeLeft,eyeRight,gazeX,gazeY,mouthOpen,smile:face.smile,brow:face.brow,land,wrong,recover,launch};
 }
 export type BlobPose=ReturnType<typeof blobPose>;
 /** Traveling deformation through base, waist, shoulders and head, rather than whole-object scaling. */
 export function traceBlob(ctx:CanvasRenderingContext2D,p:BlobPose){
  const top=-100+p.top,lean=p.sway,w=31+p.cheek,waist=28+p.waist,shoulder=31+p.shoulder;
- ctx.beginPath();ctx.moveTo(-18,0);ctx.bezierCurveTo(-31,0,-waist,-20,-w,-44);ctx.bezierCurveTo(-shoulder,-75,lean-30,top+7,lean-16,top);ctx.bezierCurveTo(lean-7,top-2,lean+7,top-2,lean+16,top);ctx.bezierCurveTo(lean+30,top+7,shoulder,-75,w,-44);ctx.bezierCurveTo(waist,-20,31,0,18,0);ctx.quadraticCurveTo(0,2,-18,0);ctx.closePath();
+ const base=18+p.base,tail=p.tailLean;ctx.beginPath();ctx.moveTo(-base+tail,0);ctx.bezierCurveTo(-31+tail-p.base,0,-waist,-20,-w,-44);ctx.bezierCurveTo(-shoulder,-75,lean-30,top+7,lean-16,top);ctx.bezierCurveTo(lean-7,top-2,lean+7,top-2,lean+16,top);ctx.bezierCurveTo(lean+30,top+7,shoulder,-75,w,-44);ctx.bezierCurveTo(waist,-20,31+tail+p.base,0,base+tail,0);ctx.quadraticCurveTo(tail,2,-base+tail,0);ctx.closePath();
 }

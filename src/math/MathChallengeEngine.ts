@@ -1,3 +1,4 @@
+import {branchChallenge,validateRouteOption} from './RouteChallenge';
 import { LevelSchema } from '../types';
 import { ChallengeLifecycleStatus, MathChallenge, MathChallengeResult, MathModeDefinition, MathRng } from './mathTypes';
 import { DefaultMathRng } from './MathRng';
@@ -30,6 +31,9 @@ function sequenceContextKey(schema: LevelSchema): string {
  *    Re-establishing that start is not a commit.
  */
 export class MathChallengeEngine {
+  private routeAware=false;
+  /** Must be set before session initialization. */
+  setRouteAware(enabled:boolean){this.routeAware=enabled;}
   private registry: MathModeRegistry;
   private rng: MathRng;
 
@@ -184,7 +188,7 @@ export class MathChallengeEngine {
     }
 
     this.challengeCounter++;
-    const challenge = mode.generateChallenge(
+    let challenge = mode.generateChallenge(
       {
         modeId,
         sequenceState: this.lookaheadSequenceState,
@@ -195,6 +199,7 @@ export class MathChallengeEngine {
       this.rng
     );
 
+    if(this.routeAware)challenge=branchChallenge(challenge,rowIdx);
     challenge.metadata = {
       ...challenge.metadata,
       rowIdx,
@@ -245,6 +250,8 @@ export class MathChallengeEngine {
 
     const mode = this.getModeOrThrow(challenge.modeId);
     const result = mode.evaluateResult(challenge, selectedOptionId);
+    const option=challenge.options.find(o=>o.id===selectedOptionId);
+    if(option?.route)result.correct=validateRouteOption(option,challenge.correctAnswer);
 
     // Wrong answer: commit nothing, challenge remains unresolved
     if (!result.correct) {

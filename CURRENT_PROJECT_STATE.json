@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-06 Commercial Experience Consolidation R1",
+  "candidate": "JM-AUTO-07 Continuous Numerix Adventure R1",
   "status": "Isolated candidate; standard remote build and regression qualification recorded separately. No production promotion.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_06.md",
+  "report": "docs/JM_AUTO_07.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -36,7 +36,9 @@
     "savedAdventure": "/?experience=adventure&scene=tidal",
     "tidal": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1&scene=tidal",
     "canopy": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=canopy",
-    "illustratedObservatory": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=observatory"
+    "illustratedObservatory": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=observatory",
+    "branchingContinuity": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=5&connected=2&scene=archive",
+    "archive": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=archive"
   },
-  "parentCandidate": "a54490dbbca014097029ddbc660a76e1df71d221"
+  "parentCandidate": "15998f9953de5004467b74aabddba132acaf6b2f"
 }

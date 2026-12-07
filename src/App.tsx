@@ -1,3 +1,4 @@
+import {encounterPreviewFromSearch} from './adventure/EncounterProfile';
 import {resolveExperience,readCampaign,writeCampaign} from './session/Experience';
 import {installPresentation} from './session/PresentationBinding';
 import type {ScenePackage} from './composer/ScenePackage';
@@ -34,7 +35,7 @@ import {
   type VisualCalibrationConfig,
 } from './config/visualCalibration';
 import { telemetry } from './debug/DevelopmentTelemetry';
-import { normalizeProgress, normalizePlasmaTuning, updateCompletionCounters, type SessionEvidence, type PlayerProgress } from './session/StoredSettings';
+import { normalizeProgress, normalizePlasmaTuning, recordCampaignCompletion, type SessionEvidence, type PlayerProgress } from './session/StoredSettings';
 
 // ─── Persistence ────────────────────────────────────────────────────────────
 const experience=resolveExperience(typeof window==='undefined'?'':window.location.search);
@@ -85,9 +86,11 @@ const campaignJourney=experience.styled;
 const displayWorld=initialWorldPreview??(campaignJourney?makePreset('lattice'):undefined);
 const tutorialMode=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('tutorial')==='1'&&new URLSearchParams(window.location.search).get('reviewMode')==='1';
 const importedScene=(()=>{try{return typeof window==='undefined'?undefined:scenePreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
+const initialEncounter=(()=>{try{return typeof window==='undefined'?undefined:encounterPreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
 const initialAdventure=experience.mode==='adventure'?'expedition':typeof window!=='undefined'?adventureVariantFromSearch(window.location.search):undefined;
 const initialReview = reviewLaunchFromSearch(typeof window === 'undefined' ? '' : window.location.search);
-const initialConnected = initialReview.enabled && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('connected') === '1';
+const spatialContinuity=initialReview.enabled&&typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('connected')==='2';
+const initialConnected = initialReview.enabled && typeof window !== 'undefined' && ['1','2'].includes(new URLSearchParams(window.location.search).get('connected')??'');
 const initialPlasmaLab = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('plasmaProbe') === '1';
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -125,8 +128,8 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
   const [levelIdx, setLevelIdx] = useState(() => (
     initialReview.enabled ? reviewIndexForLevel(initialReview.levelId) : 0
   ));
-  const [sessionScore, setSessionScore] = useState(0);
-  const [sessionCombo, setSessionCombo] = useState(0);
+  const sessionTotals=useRef({score:0,combo:0});
+  const progressRef=useRef(progress);progressRef.current=progress;
   const [levelStats, setLevelStats] = useState({ score: 0, combo: 0, correct: 0 });
   const [transitioning,setTransitioning]=useState(false);
   const [completedLevel, setCompletedLevel] = useState<CompletedPresentation | null>(null);
@@ -355,8 +358,9 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
       registerCanvas(canvasRef.current);
       engineRef.current = new GameEngine(canvasRef.current, schema, createZyxConfig({wave:{plasmaEntranceDelaySeconds:wave.entranceDelaySeconds,plasmaVerticalSpeed:wave.verticalSpeed,baseSpeed:wave.verticalSpeed}}));
       installPresentation(engineRef.current,displayWorld,initialScene);
-      if(initialAdventure)engineRef.current.enableAdventure(initialAdventure);
+      if(initialAdventure)engineRef.current.enableAdventure(initialAdventure,initialEncounter);
       engineRef.current.connectedJourney=initialConnected||campaignJourney;
+      engineRef.current.spatialContinuity=spatialContinuity;
       if(campaignJourney&&!reviewMode)for(const id of progress.restoredLevels)engineRef.current.restoredWorlds.add(id);
       if(displayWorld)engineRef.current.audio.setMusicMix({...displayWorld.music,adaptive:initialConnected||displayWorld.music.adaptive});
       engineRef.current.plasmaProbe = plasmaProbe;
@@ -386,6 +390,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
       };
       const ctx = playRef.current;
       const done = describeLevelObjective(ctx.playlist[ctx.levelIdx]?.mathConfig);
+      if(spatialContinuity&&reviewMode&&ctx.playlist[ctx.levelIdx+1])eng.prepareContinuation(ctx.playlist[ctx.levelIdx+1].id);
       setTransitioning(initialConnected&&reviewMode&&ctx.levelIdx+1<ctx.playlist.length);
       setCompletedLevel({
         where: reviewMode
@@ -395,19 +400,23 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
         value: done?.value ?? null,
         hasNext: ctx.levelIdx + 1 < ctx.playlist.length,
       });
+      sessionTotals.current={score:sessionTotals.current.score+score,combo:Math.max(sessionTotals.current.combo,combo)};
       if (!reviewMode) {
-        setProgress((p) => {
-          const completed=ctx.activeSector?.levels.some(l=>l.id===ctx.playlist[ctx.levelIdx]?.id)?ctx.playlist[ctx.levelIdx].id:null;
-          const next = { ...p, restoredLevels:completed?[...new Set([...p.restoredLevels,completed])]:p.restoredLevels, lastSession, lastPlayed: Date.now() };
-          saveProgress(next);
-          return next;
-        });
+        const next=recordCampaignCompletion(progressRef.current,{sectorId:ctx.activeSector?.id??null,levelId:ctx.playlist[ctx.levelIdx]?.id??'',score,combo,correct,sessionScore:sessionTotals.current.score,sessionCombo:sessionTotals.current.combo,lastSession,now:Date.now()});
+        progressRef.current=next;setProgress(next);saveProgress(next);
       }
       setLevelStats({ score, combo, correct });
-      setSessionScore(s => s + score);
-      setSessionCombo(c => Math.max(c, combo));
       if (completionTimerRef.current != null) {
         window.clearTimeout(completionTimerRef.current);
+      }
+      if(spatialContinuity&&eng.continuity.pending){
+        // Fixed simulation clock owns the handoff; hidden/paused sessions cannot skip it.
+        eng.onContinuationReady=()=>{
+          if(screenRef.current!=='playing'||engineRef.current!==eng||playRef.current.levelIdx!==ctx.levelIdx)return;
+          setActiveSector(sectorForCampaignLevel(ctx.playlist[ctx.levelIdx+1].id));
+          setLevelIdx(ctx.levelIdx+1);setTransitioning(false);
+        };
+        return;
       }
       completionTimerRef.current = window.setTimeout(() => {
         completionTimerRef.current = null;
@@ -542,8 +551,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
     setActiveSector(sector);
     setPlaylist(sector.levels);
     setLevelIdx(Math.max(0, Math.min(levelIndex, sector.levels.length - 1)));
-    setSessionScore(0);
-    setSessionCombo(0);
+    sessionTotals.current={score:0,combo:0};
     setScreen('ready');
   };
 
@@ -587,8 +595,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
     setActiveSector(null);
     setPlaylist(newPlaylist);
     setLevelIdx(0);
-    setSessionScore(0);
-    setSessionCombo(0);
+    sessionTotals.current={score:0,combo:0};
     setScreen('ready');
   };
 
@@ -629,31 +636,13 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
       return;
     }
 
-    // Update progress
-    const newProgress = updateCompletionCounters(progress,sessionScore,sessionCombo,levelStats,Date.now());
-
+    // Completion was committed by the engine callback. Navigation is not a
+    // second scoring or persistence authority.
     if (levelIdx + 1 < playlist.length) {
-      if (activeSector) {
-        newProgress.resumeSectorId = activeSector.id;
-        newProgress.resumeLevelIndex = levelIdx + 1;
-      }
-      setProgress(newProgress);
-      saveProgress(newProgress);
       engineRef.current?.setCalibrationFrozen(true);
       setLevelIdx(i => i + 1);
       setScreen('ready');
     } else {
-      if (activeSector && !newProgress.sectorsCleared.includes(activeSector.id)) {
-        newProgress.sectorsCleared = [...newProgress.sectorsCleared, activeSector.id];
-      }
-      const sectorIdx = activeSector ? CAMPAIGN_SECTORS.findIndex((s) => s.id === activeSector.id) : -1;
-      const nextSector = sectorIdx >= 0 ? CAMPAIGN_SECTORS[sectorIdx + 1] : undefined;
-      if (nextSector) {
-        newProgress.resumeSectorId = nextSector.id;
-        newProgress.resumeLevelIndex = 0;
-      }
-      setProgress(newProgress);
-      saveProgress(newProgress);
       setScreen(activeSector ? 'campaign' : 'title');
       destroyEngine();
     }
@@ -698,7 +687,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
       {/* Canvas always present when needed */}
       {(screen === 'playing' || screen === 'cleared' || screen === 'ready') && (<>
         {initialAdventure==='living'&&screen==='playing'&&<button type="button" className="adventure-stabilize" data-ui="true" onClick={()=>{const e=engineRef.current;if(e)e.adventure?.stabilize(e);}}>Stabilize · 2 energy</button>}
-        {(initialAdventure==='world'||initialAdventure==='expedition')&&screen==='playing'&&<div ref={inventoryRef} className="adventure-inventory" data-ui="true" aria-label="Adventure powers"><span data-energy="true">Energy 0</span>
+        {(initialAdventure==='world'||initialAdventure==='expedition'||initialAdventure==='branching')&&screen==='playing'&&<div ref={inventoryRef} className="adventure-inventory" data-ui="true" aria-label="Adventure powers"><span data-energy="true">Energy 0</span>
           <button data-power="stabilize" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'stabilize');}}>Stabilize · 2</button>
           <button data-power="time" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'time');}}>Time +2s · 2</button>
           <button data-power="shield" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'shield');}}>Shield · 3</button>
@@ -710,7 +699,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
         />
       </>)}
 
-      {screen==='playing'&&transitioning&&<div className="journey-transition" aria-label="World restored, continuing ascent"/>}
+      {screen==='playing'&&transitioning&&!spatialContinuity&&<div className="journey-transition" aria-label="World restored, continuing ascent"/>}
       {screen==='playing'&&tutorialMode&&playlist[levelIdx]?.id==='f1_sum10'&&<div ref={tutorialRef} className="journey-coach" data-ui="true" aria-live="polite"/>}
       {screen === 'playing' && showPerf && <div data-ui="true" ref={perfRef} style={{position:'absolute',left:8,bottom:52,zIndex:80,pointerEvents:'none',background:'#000c',color:'#fff',font:'11px monospace',padding:6}}>Measuring frames…</div>}
 
@@ -767,7 +756,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
             <p className="lede">Arithmetic fluency under calm pressure.</p>
             <p className="fine">Ages 7–11 · short home sessions</p><p className="fine">{experience.mode==='adventure'?'Adventure':'Journey'} restoration · {progress.restoredLevels.length}/30 worlds</p>
 
-            <nav className="mode-launches" aria-label="Game experience"><a aria-current={experience.mode==='journey'?'page':undefined} href="?experience=journey&scene=sanctuary">Journey · relaxed recovery</a><a aria-current={experience.mode==='adventure'?'page':undefined} href="?experience=adventure&scene=tidal">Adventure · saved expedition</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&level=f1_sum10&tutorial=1">Practice first jump</a></nav><details className="mode-launches" data-ui="true"><summary>Experimental worlds &amp; development</summary><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1&scene=canopy">Expedition · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=observatory">Observatory · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure · review</a><a href="?composer=1">World Composer</a><p>Journey and Adventure have separate saves. Review sessions never save campaign progress.</p></details>
+            <nav className="mode-launches" aria-label="Game experience"><a aria-current={experience.mode==='journey'?'page':undefined} href="?experience=journey&scene=sanctuary">Journey · relaxed recovery</a><a aria-current={experience.mode==='adventure'?'page':undefined} href="?experience=adventure&scene=tidal">Adventure · saved expedition</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&level=f1_sum10&tutorial=1">Practice first jump</a></nav><details className="mode-launches" data-ui="true"><summary>Experimental worlds &amp; development</summary><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=4&connected=1&scene=canopy">Expedition · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=observatory">Observatory · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure · review</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=5&connected=2&scene=archive">Branching expedition · review</a><a href="?composer=1">World Composer</a><p>Journey and Adventure have separate saves. Review sessions never save campaign progress.</p></details>
             <div>
               {progress.resumeSectorId && (
                 <button

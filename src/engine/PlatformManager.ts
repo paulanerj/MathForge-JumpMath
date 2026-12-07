@@ -1,3 +1,4 @@
+import {expressionText} from '../math/RouteChallenge';
 import { PlatformConfig } from '../config/configTypes';
 import { DEFAULT_ZYX_CONFIG } from '../config/defaults';
 import { Platform, Vector2D } from '../types';
@@ -26,7 +27,7 @@ export class PlatformManager {
   rowCursor: number = 1; // start spawning at row 1
   config: PlatformConfig;
 
-  constructor(config: PlatformConfig = DEFAULT_ZYX_CONFIG.platform) {
+  constructor(config: PlatformConfig = DEFAULT_ZYX_CONFIG.platform,readonly origin:Vector2D={x:0,y:0}) {
     this.config = config;
   }
 
@@ -75,8 +76,8 @@ export class PlatformManager {
     const mag = Math.hypot(progressionVector.x, progressionVector.y) || 1;
     const pv = { x: progressionVector.x / mag, y: progressionVector.y / mag };
      
-    const baseY = rowIdx * pv.y * this.gapY;
-    const baseX = rowIdx * pv.x * this.gapY;
+    const baseY = this.origin.y + rowIdx * pv.y * this.gapY;
+    const baseX = this.origin.x + rowIdx * pv.x * this.gapY;
     
     const ox = -pv.y;
     const oy = pv.x;
@@ -103,6 +104,7 @@ export class PlatformManager {
         optionId: opt.id,
         challengeId,
         errorModel: opt.errorModel,
+        ...(opt.route?{route:opt.route,displayText:expressionText(opt.route.expression)}:{}),
         nextZyxVal: opt.isCorrect ? nextZyxVal : undefined,
       });
     }

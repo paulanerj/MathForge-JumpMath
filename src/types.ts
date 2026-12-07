@@ -1,3 +1,4 @@
+import type {RouteChoice} from './math/RouteChallenge';
 import { MathErrorModel } from './math/mathTypes';
 
 export interface Vector2D {
@@ -103,6 +104,8 @@ export interface Platform {
   optionId?: string;
   challengeId?: string;
   nextZyxVal?: number;
+  route?: RouteChoice;
+  displayText?: string;
   errorModel?: MathErrorModel;
   impactTimer?: number;
   shattered?: boolean;

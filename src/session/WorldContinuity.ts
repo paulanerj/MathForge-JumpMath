@@ -1,0 +1,27 @@
+import type {Vector2D} from '../types';
+/** Single-use handoff authority for experimental connected traversal. Coordinates are
+ * absolute world units. A new level still owns its timer, math and entrance reset. */
+export interface WorldLandmark {levelId:string;anchor:Vector2D}
+export interface ContinuationTicket extends WorldLandmark {nextId:string;camera:Vector2D;elapsed:number}
+const point=(p:Vector2D)=>({x:p.x,y:p.y});
+const valid=(p:Vector2D)=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<1e7&&Math.abs(p.y)<1e7;
+export class WorldContinuity {
+ private ticket:ContinuationTicket|null=null;
+ private history:WorldLandmark[]=[];
+ get pending(){return this.ticket?{...this.ticket,anchor:point(this.ticket.anchor),camera:point(this.ticket.camera)}:null;}
+ get landmarks(){return this.history.map(l=>({...l,anchor:point(l.anchor)}));}
+ begin(from:string,to:string,anchor:Vector2D,camera:Vector2D){
+  if(this.ticket||!from||!to||from===to||!valid(anchor)||!valid(camera))return false;
+  this.ticket={levelId:from,nextId:to,anchor:point(anchor),camera:point(camera),elapsed:0};return true;
+ }
+ get ready(){return !!this.ticket&&this.ticket.elapsed>=1.4;}
+ /** True exactly once when the fixed simulation clock reaches the handoff boundary. */
+ advance(dt:number){const wasReady=this.ready;if(this.ticket&&Number.isFinite(dt)&&dt>0)this.ticket.elapsed=Math.min(1.4,this.ticket.elapsed+dt);return !wasReady&&this.ready;}
+ consume(from:string,to:string):ContinuationTicket|null{
+  const t=this.ticket;this.ticket=null;
+  if(!t||t.levelId!==from||t.nextId!==to||t.elapsed<1.4)return null;
+  this.history.push({levelId:t.levelId,anchor:point(t.anchor)});if(this.history.length>12)this.history.shift();return {...t,anchor:point(t.anchor),camera:point(t.camera)};
+ }
+ cancel(){this.ticket=null;}
+ reset(){this.cancel();this.history=[];}
+}

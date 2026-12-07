@@ -1,3 +1,4 @@
+import {validateEncounter,type EncounterProfile} from '../adventure/EncounterProfile';
 import { GameEngine } from '../engine/GameEngine';
 import {installPresentation} from '../session/PresentationBinding';
 import { FixedStepClock } from '../engine/FixedStepClock';
@@ -7,16 +8,17 @@ import type { LevelSchema } from '../types';
 import type { WorldConfig } from './WorldConfig';
 
 export interface ReplayInput { tick:number; platformId:string }
-export interface StudioReplay { schema:'jumpmath-studio-replay/v1'; levelId:string; seed:string; ticks:number; inputs:ReplayInput[] }
+export interface StudioReplay { schema:'jumpmath-studio-replay/v1'; levelId:string; seed:string; ticks:number; inputs:ReplayInput[]; encounter?:EncounterProfile }
 /** Selects the actual authoritative gameplay fields; no cosmetic state or timestamps. */
-export function gameplaySnapshot(e:GameEngine){const s=e.state,z=s.zyx;return {status:s.status,deathType:s.deathType,row:z.currentRow,x:z.x,y:z.y,val:z.val,score:s.score,time:s.timeLeft,wave:s.wave?.y,combo:s.combo,hitstop:s.hitstop,jumping:z.jumping,bouncing:z.bouncing,falling:z.falling,committed:e.mathEngine.getCommittedState(),platforms:e.platformManager.platforms.map(p=>[p.id,p.val,p.isCorrect,p.x,p.y,!!p.shattered])};}
+export function gameplaySnapshot(e:GameEngine){const s=e.state,z=s.zyx;return {status:s.status,deathType:s.deathType,row:z.currentRow,x:z.x,y:z.y,val:z.val,score:s.score,time:s.timeLeft,wave:s.wave?.y,combo:s.combo,hitstop:s.hitstop,jumping:z.jumping,bouncing:z.bouncing,falling:z.falling,committed:e.mathEngine.getCommittedState(),platforms:e.platformManager.platforms.map(p=>[p.id,p.val,p.isCorrect,p.x,p.y,!!p.shattered,p.displayText,p.route]),...(e.adventure?{adventure:e.adventure.observation()}:{} )};}
 /** Compare the same observables as gameplaySnapshot without serializing every platform
  * into a large temporary string on every tick. Committed math state remains serialized. */
 export function sameGameplay(a:GameEngine,b:GameEngine){const x=a.state,y=b.state,u=x.zyx,v=y.zyx;
  if(x.status!==y.status||x.deathType!==y.deathType||u.currentRow!==v.currentRow||u.x!==v.x||u.y!==v.y||u.val!==v.val||x.score!==y.score||x.timeLeft!==y.timeLeft||x.wave?.y!==y.wave?.y||x.combo!==y.combo||x.hitstop!==y.hitstop||u.jumping!==v.jumping||u.bouncing!==v.bouncing||u.falling!==v.falling)return false;
  if(JSON.stringify(a.mathEngine.getCommittedState())!==JSON.stringify(b.mathEngine.getCommittedState()))return false;
+ if(!!a.adventure!==!!b.adventure||a.adventure&&JSON.stringify(a.adventure.observation())!==JSON.stringify(b.adventure?.observation()))return false;
  const ap=a.platformManager.platforms,bp=b.platformManager.platforms;if(ap.length!==bp.length)return false;
- for(let i=0;i<ap.length;i++){const p=ap[i],q=bp[i];if(p.id!==q.id||p.val!==q.val||p.isCorrect!==q.isCorrect||p.x!==q.x||p.y!==q.y||!!p.shattered!==!!q.shattered)return false;}return true;
+ for(let i=0;i<ap.length;i++){const p=ap[i],q=bp[i];if(p.id!==q.id||p.val!==q.val||p.isCorrect!==q.isCorrect||p.displayText!==q.displayText||(p.route||q.route)&&JSON.stringify(p.route)!==JSON.stringify(q.route)||p.x!==q.x||p.y!==q.y||!!p.shattered!==!!q.shattered)return false;}return true;
 }
 /** Each preview owns a real engine, RNGs and renderer. A single fixed-step clock
  * broadcasts accepted platform intents; comparison never changes campaign saves. */
@@ -25,9 +27,11 @@ export class ComparisonSession {
   private tickCount=0;private tape:ReplayInput[]=[];private playback:StudioReplay|null=null;private playbackIndex=0;
   private stopped=false;private lastTime:number|null=null;private frame=0;private unbinds:(()=>void)[]=[];
   playing=false; divergence:string|null=null;
-  constructor(readonly level:LevelSchema,readonly seed:string,canvases:HTMLCanvasElement[],worlds:(WorldConfig|undefined)[]){
+  readonly encounter?:EncounterProfile;
+  constructor(readonly level:LevelSchema,readonly seed:string,canvases:HTMLCanvasElement[],worlds:(WorldConfig|undefined)[],encounter?:EncounterProfile){
+    this.encounter=encounter?validateEncounter(encounter):undefined;
     if(canvases.length<1||canvases.length>4||worlds.length!==canvases.length)throw Error('Expected 1–4 matching preview surfaces');
-    this.engines=canvases.map((canvas,i)=>{const random=new SeedableMathRng(seed+':simulation');const e=new GameEngine(canvas,level,undefined,new MathChallengeEngine({rng:new SeedableMathRng(seed)}),()=>random.random());installPresentation(e,worlds[i]);e.renderer.setStudioSeed(seed);e.audio.setMuted(true);e.onLevelComplete=()=>{};e.profiler.enabled=true;e.frameDecision();e.draw();return e;});
+    this.engines=canvases.map((canvas,i)=>{const random=new SeedableMathRng(seed+':simulation');const e=new GameEngine(canvas,level,undefined,new MathChallengeEngine({rng:new SeedableMathRng(seed)}),()=>random.random());if(this.encounter)e.enableAdventure('branching',this.encounter);installPresentation(e,worlds[i]);e.renderer.setStudioSeed(seed);e.audio.setMuted(true);e.onLevelComplete=()=>{};e.profiler.enabled=true;e.frameDecision();e.draw();return e;});
   }
   get tick(){return this.tickCount;}
   setPlaying(value:boolean){this.playing=value&&!this.divergence;this.lastTime=null;this.clock.reset();}
@@ -56,8 +60,8 @@ export class ComparisonSession {
     for(const e of this.engines){e.update(FixedStepClock.STEP_SECONDS);e.frameDecision();}this.tickCount++;this.check();
   }
   draw(){for(const e of this.engines)e.draw();}
-  exportReplay():StudioReplay{return {schema:'jumpmath-studio-replay/v1',levelId:this.level.id,seed:this.seed,ticks:this.tickCount,inputs:this.tape.filter(v=>v.tick<=this.tickCount).map(v=>({...v}))};}
-  loadReplay(replay:StudioReplay){if(this.tickCount!==0||this.tape.length)throw Error('Replay requires a fresh session');if(replay.schema!=='jumpmath-studio-replay/v1'||replay.levelId!==this.level.id||replay.seed!==this.seed||!Number.isInteger(replay.ticks)||replay.ticks<0||replay.ticks>108000||!Array.isArray(replay.inputs)||replay.inputs.length>2000)throw Error('Invalid replay header');let prior=-1;for(const input of replay.inputs){if(!Number.isInteger(input.tick)||input.tick<=prior||input.tick>replay.ticks||!/^r\d+_p\d+$/.test(input.platformId))throw Error('Invalid replay input');prior=input.tick;}this.playback=JSON.parse(JSON.stringify(replay));this.tape=replay.inputs.map(x=>({...x}));this.playbackIndex=0;}
+  exportReplay():StudioReplay{return {schema:'jumpmath-studio-replay/v1',levelId:this.level.id,seed:this.seed,ticks:this.tickCount,inputs:this.tape.filter(v=>v.tick<=this.tickCount).map(v=>({...v})),...(this.encounter?{encounter:{...this.encounter}}:{})};}
+  loadReplay(replay:StudioReplay){if(this.tickCount!==0||this.tape.length)throw Error('Replay requires a fresh session');if(JSON.stringify(replay.encounter?validateEncounter(replay.encounter):null)!==JSON.stringify(this.encounter??null))throw Error('Replay encounter profile differs');if(replay.schema!=='jumpmath-studio-replay/v1'||replay.levelId!==this.level.id||replay.seed!==this.seed||!Number.isInteger(replay.ticks)||replay.ticks<0||replay.ticks>108000||!Array.isArray(replay.inputs)||replay.inputs.length>2000)throw Error('Invalid replay header');let prior=-1;for(const input of replay.inputs){if(!Number.isInteger(input.tick)||input.tick<=prior||input.tick>replay.ticks||!/^r\d+_p\d+$/.test(input.platformId))throw Error('Invalid replay input');prior=input.tick;}this.playback=JSON.parse(JSON.stringify(replay));this.tape=replay.inputs.map(x=>({...x}));this.playbackIndex=0;}
   /** Browser RAF is a host clock, not a second simulation or duplicated math engine. */
   start(onReport:()=>void){if(this.frame||this.stopped)return;let lastReport=0;const loop=(now:number)=>{if(this.stopped)return;const elapsed=this.lastTime===null?0:Math.max(0,now-this.lastTime);this.lastTime=now;
     if(typeof document!=='undefined'&&document.visibilityState==='hidden'){this.clock.reset();this.lastTime=null;this.frame=requestAnimationFrame(loop);return;}
