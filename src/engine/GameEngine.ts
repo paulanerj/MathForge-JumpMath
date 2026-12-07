@@ -75,6 +75,8 @@ export class GameEngine {
   private readonly clock = new FixedStepClock();
   readonly profiler = new FrameProfiler();
   readonly presentation = new PresentationTrack();
+  connectedJourney=false;
+  readonly restoredWorlds=new Set<string>();
   adventure?:AdventureRuntime;
   enableAdventure(variant:AdventureVariant='classic'){if(!this.adventure)this.adventure=new AdventureRuntime(variant);}
 
@@ -515,7 +517,8 @@ export class GameEngine {
   executeJump(platform: Platform) {
     if (this.state.zyx.jumping || this.state.zyx.bouncing || this.state.zyx.falling || this.state.status !== 'playing') return;
     if (platform.rowIdx <= this.state.zyx.currentRow) return;
-    this.adventure?.onLaunch(platform);
+    if(this.adventure?.world&&(platform.rowIdx!==this.state.zyx.currentRow+1||platform.shattered||!this.platformManager.platforms.includes(platform)))return;
+    this.adventure?.onLaunch(platform,this);
     this.presentation.signal('launch');
     this.persona.onJump(this.state.timeLeft);
     this.audio.play('motion.depart');
@@ -683,6 +686,8 @@ export class GameEngine {
     if (this.completionPosted) return;
     this.completionPosted = true;
     this.state.status = 'level_complete';
+    this.presentation.signal('celebrate');
+    if(this.connectedJourney)this.restoredWorlds.add(this.state.schema.id);
     if (this.onLevelComplete) {
       this.onLevelComplete();
       return;
@@ -875,7 +880,7 @@ export class GameEngine {
         }
       }
       const waveWarning = gap !== null && gap < this.config.wave.warningDistance;
-      this.audio.update(dt, { waveWarning });
+      this.audio.update(dt, { waveWarning, decisionPressure:1-this.state.timeLeft/this.config.gameplay.turnTimeLimit });
       if (this.state.timeLeft <= 0) {
         this.state.timeLeft = 0;
         this.triggerDeath('void', 'timer');
@@ -890,7 +895,8 @@ export class GameEngine {
       zyx.trail = zyx.trail.filter(t => t.life > 0);
 
       if (zyx.jumping) {
-        zyx.t += dt * this.config.jump.jumpSpeed;
+        const flight=this.adventure?.world?this.adventure.flightProfile(this,true):{speed:this.config.jump.jumpSpeed,apex:this.config.jump.apexHeight};
+        zyx.t += dt * flight.speed;
         let arcT: number;
         const kf1 = this.config.jump.arcKeyframe1;
         const kf2 = this.config.jump.arcKeyframe2;
@@ -912,7 +918,7 @@ export class GameEngine {
         } else {
           zyx.x = zyx.start.x + (zyx.target.x - zyx.start.x) * zyx.t;
           logicalY = zyx.start.y + (zyx.target.y - zyx.start.y) * zyx.t;
-          zyx.y = logicalY - Math.sin(arcT * Math.PI) * this.config.jump.apexHeight;
+          zyx.y = logicalY - Math.sin(arcT * Math.PI) * flight.apex;
           if(this.adventure?.contact(this))return;
         }
       } else if (zyx.bouncing) {
@@ -981,7 +987,7 @@ export class GameEngine {
         });
       }
       if (this.mortician.deathComplete) {
-        if (this.state.deathType === 'wave' || this.adventure?.failure) this.recoverFromPlasma();
+        if (this.state.deathType === 'wave' || this.adventure?.failure || this.adventure?.world) this.recoverFromPlasma();
         else this.respawn();
       }
     } else if (this.state.status === 'level_complete') {

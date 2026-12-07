@@ -1,3 +1,4 @@
+import {scenePreviewFromSearch} from './composer/ScenePackage';
 import {adventureVariantFromSearch} from './adventure/AdventureRules';
 import {registerCanvas} from './engine/CanvasSurface';
 import { worldPreviewFromSearch } from './composer/PreviewLaunch';
@@ -82,8 +83,10 @@ const CUSTOM_VECTORS = [
 ];
 
 const initialWorldPreview = (()=>{try{return typeof window==='undefined'?undefined:worldPreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
+const initialScene=(()=>{try{return typeof window==='undefined'?undefined:scenePreviewFromSearch(window.location.search,window.sessionStorage);}catch{return undefined;}})();
 const initialAdventure=typeof window!=='undefined'?adventureVariantFromSearch(window.location.search):undefined;
 const initialReview = reviewLaunchFromSearch(typeof window === 'undefined' ? '' : window.location.search);
+const initialConnected = initialReview.enabled && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('connected') === '1';
 const initialPlasmaLab = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('plasmaProbe') === '1';
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -124,6 +127,7 @@ export default function App() {
   const [completedLevel, setCompletedLevel] = useState<CompletedPresentation | null>(null);
   const completionTimerRef = useRef<number | null>(null);
   const completionConsumedRef = useRef(false);
+  const screenRef = useRef(screen); screenRef.current=screen;
   const playRef = useRef({ playlist, levelIdx, activeSector });
   playRef.current = { playlist, levelIdx, activeSector };
 
@@ -346,7 +350,10 @@ export default function App() {
       registerCanvas(canvasRef.current);
       engineRef.current = new GameEngine(canvasRef.current, schema, createZyxConfig({wave:{plasmaEntranceDelaySeconds:wave.entranceDelaySeconds,plasmaVerticalSpeed:wave.verticalSpeed,baseSpeed:wave.verticalSpeed}}));
       engineRef.current.renderer.setWorld(initialWorldPreview);
+      engineRef.current.renderer.setScenePackage(initialScene);
       if(initialAdventure)engineRef.current.enableAdventure(initialAdventure);
+      engineRef.current.connectedJourney=initialConnected;
+      if(initialWorldPreview)engineRef.current.audio.setMusicMix({...initialWorldPreview.music,adaptive:initialConnected||initialWorldPreview.music.adaptive});
       engineRef.current.plasmaProbe = plasmaProbe;
       engineRef.current.profiler.enabled = new URLSearchParams(window.location.search).get('perf') === '1';
       setProbeOn(plasmaProbe);
@@ -382,7 +389,7 @@ export default function App() {
         value: done?.value ?? null,
         hasNext: ctx.levelIdx + 1 < ctx.playlist.length,
       });
-      if (!reviewMode) {
+      if (!reviewMode && !initialConnected) {
         setProgress((p) => {
           const next = { ...p, lastSession, lastPlayed: Date.now() };
           saveProgress(next);
@@ -397,8 +404,12 @@ export default function App() {
       }
       completionTimerRef.current = window.setTimeout(() => {
         completionTimerRef.current = null;
+        if(initialConnected && reviewMode && screenRef.current==='playing' && engineRef.current===eng && playRef.current.levelIdx===ctx.levelIdx && eng.state.status==='level_complete' && ctx.levelIdx+1<ctx.playlist.length){
+          setActiveSector(sectorForCampaignLevel(ctx.playlist[ctx.levelIdx+1].id));
+          setLevelIdx(ctx.levelIdx+1);return;
+        }
         setScreen('cleared');
-      }, COMPLETION_HOLD_MS);
+      }, initialConnected?1400:COMPLETION_HOLD_MS);
     };
 
     engineRef.current.start();
@@ -671,6 +682,11 @@ export default function App() {
       {/* Canvas always present when needed */}
       {(screen === 'playing' || screen === 'cleared' || screen === 'ready') && (<>
         {initialAdventure==='living'&&screen==='playing'&&<button type="button" className="adventure-stabilize" data-ui="true" onClick={()=>{const e=engineRef.current;if(e)e.adventure?.stabilize(e);}}>Stabilize · 2 energy</button>}
+        {initialAdventure==='world'&&screen==='playing'&&<div className="adventure-inventory" data-ui="true" aria-label="Adventure powers">
+          <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'stabilize');}}>Stabilize · 2</button>
+          <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'time');}}>Time +2s · 2</button>
+          <button onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'shield');}}>Shield · 3</button>
+        </div>}
             <canvas
           ref={canvasRef}
           width={500}
@@ -733,7 +749,7 @@ export default function App() {
             <p className="lede">Arithmetic fluency under calm pressure.</p>
             <p className="fine">Ages 7–11 · short home sessions · not a worksheet, not a casino.</p>
 
-            <div className="mode-launches" data-ui="true"><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice">Expressive Journey</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure</a><a href="?composer=1">World Composer</a></div>
+            <div className="mode-launches" data-ui="true"><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice">Expressive Journey</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2">Living Adventure</a><a href="?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=3&connected=1">A Living World</a><a href="?composer=1">World Composer</a></div>
             <div>
               {progress.resumeSectorId && (
                 <button

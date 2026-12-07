@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-03 Living Numerix R1",
-  "status": "isolated development candidate; local core qualification passed; standard remote gates and owner acceptance separate",
+  "candidate": "JM-AUTO-04 Living Mathematical World R1",
+  "status": "Isolated candidate; local targeted runtime and historical golden suites passed; remote build and browser/owner qualification tracked in release receipt.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_03.md",
+  "report": "docs/JM_AUTO_04.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -28,7 +28,8 @@
     "adventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=1",
     "livingAdventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=2",
     "garden": "/?reviewMode=1&reviewUnlock=1&worldPreset=garden",
-    "observatory": "/?reviewMode=1&reviewUnlock=1&worldPreset=observatory"
+    "observatory": "/?reviewMode=1&reviewUnlock=1&worldPreset=observatory",
+    "livingWorld": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=3&connected=1"
   },
-  "parentCandidate": "509d1b9d2473fdc1e82ebbafaae5f953a03d0a89"
+  "parentCandidate": "32a9adfb50cc82e5b04594d3301d49a5ef863075"
 }

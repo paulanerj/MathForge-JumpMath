@@ -1,10 +1,10 @@
 import type {EntityState} from '../types';
 import type {WorldConfig} from './WorldConfig';
-import {sampleClip} from './ExpressionTimeline';
+import {sampleClip,type ExpressionEvent} from './ExpressionTimeline';
 import type {PresentationTrack} from './PresentationTrack';
 
 /** Presentation-only expression vocabulary. No expression can change a mathematical answer. */
-export const BLOB_EMOTIONS=['calm','curious','focused','preparing','ascending','descending','concerned','panic','frantic','delighted','startled','recovering'] as const;
+export const BLOB_EMOTIONS=['calm','curious','focused','preparing','ascending','descending','concerned','panic','frantic','delighted','startled','recovering','relieved','frustrated','excited','celebrating'] as const;
 export type BlobEmotion=typeof BLOB_EMOTIONS[number];
 type Face={eye:number;mouth:number;smile:number;lean:number;body:number;brow:number};
 export const EXPRESSION_LIBRARY:Readonly<Record<BlobEmotion,Face>>={
@@ -19,29 +19,59 @@ export const EXPRESSION_LIBRARY:Readonly<Record<BlobEmotion,Face>>={
  frantic:{eye:1.36,mouth:.98,smile:-9,lean:5,body:7,brow:-7},
  delighted:{eye:.78,mouth:.16,smile:9,lean:1,body:4,brow:-1},
  startled:{eye:1.4,mouth:.84,smile:-3,lean:-4,body:8,brow:-6},
- recovering:{eye:.68,mouth:.17,smile:2,lean:-1,body:-5,brow:1}
+ recovering:{eye:.68,mouth:.17,smile:2,lean:-1,body:-5,brow:1},
+ relieved:{eye:.56,mouth:.06,smile:6,lean:-2,body:5,brow:0},
+ frustrated:{eye:.66,mouth:.08,smile:-8,lean:-4,body:7,brow:5},
+ excited:{eye:1.23,mouth:.39,smile:10,lean:4,body:-7,brow:-4},
+ celebrating:{eye:.93,mouth:.62,smile:12,lean:6,body:-11,brow:-5}
 };
 const clamp=(x:number,min=0,max=1)=>Math.max(min,Math.min(max,x));
 function blinkAt(t:number,interval:number,offset:number){const phase=((t+offset)%interval+interval)%interval;return phase<150&&t>150?Math.max(.12,Math.abs(phase-75)/75):1;}
-export interface ExpressionPreview {emotion:BlobEmotion;timeMs:number}
+export interface ExpressionPreview {emotion:BlobEmotion;timeMs:number;event?:ExpressionEvent}
+const ease=(x:number)=>{const u=clamp(x);return u*u*(3-2*u);};
+function mix(a:Face,b:Face,u:number):Face{const f=ease(u);return {eye:a.eye+(b.eye-a.eye)*f,mouth:a.mouth+(b.mouth-a.mouth)*f,smile:a.smile+(b.smile-a.smile)*f,lean:a.lean+(b.lean-a.lean)*f,body:a.body+(b.body-a.body)*f,brow:a.brow+(b.brow-a.brow)*f};}
+/** Continuous pressure morph; exact thresholds still drive the semantic danger stages. */
+export function pressureFace(ratio:number,k:WorldConfig['character']):Face{
+ const lib=EXPRESSION_LIBRARY;
+ if(ratio>=k.worryAt)return mix(lib.calm,lib.focused,(1-ratio)/Math.max(.01,1-k.worryAt));
+ if(ratio>=k.panicAt)return mix(lib.focused,lib.concerned,(k.worryAt-ratio)/(k.worryAt-k.panicAt));
+ if(ratio>=k.franticAt)return mix(lib.concerned,lib.panic,(k.panicAt-ratio)/(k.panicAt-k.franticAt));
+ return mix(lib.panic,lib.frantic,(k.franticAt-ratio)/k.franticAt);
+}
+/** Independently phased regional movement: compress at take-off, extend head/waist,
+ * follow with base, absorb the impact. No physics coordinates are modified. */
+export function flightMotion(progress:number){const u=clamp(progress);return {compress:Math.sin(Math.PI*clamp(u/.22))*(u<.22?1:0),extend:Math.sin(Math.PI*clamp((u-.12)/.7))*(u>.12&&u<.82?1:0),settle:ease((u-.72)/.28)};}
+
 /** Preview is a local rendering override, never an engine mutation. Actual countdown keeps priority. */
 export function blobPose(z:EntityState,remainingRatio:number,track:PresentationTrack,c:WorldConfig,preview?:ExpressionPreview,awarenessAngle?:number){
  const k=c.character,t=preview?.timeMs??track.timeMs,ratio=clamp(remainingRatio);
- const land=sampleClip(c.timeline.land,track.eventAge('land')),launch=sampleClip(c.timeline.launch,track.eventAge('launch'));
- const wrong=sampleClip(c.timeline.wrong,track.eventAge('wrong')),recover=sampleClip(c.timeline.recover,track.eventAge('recover'));
+ const age=(event:ExpressionEvent)=>preview?.event?preview.event===event?preview.timeMs:null:track.eventAge(event);
+ const land=sampleClip(c.timeline.land,age('land')),launch=sampleClip(c.timeline.launch,age('launch'));
+ const wrong=sampleClip(c.timeline.wrong,age('wrong')),recover=sampleClip(c.timeline.recover,age('recover'));
  const urgency=clamp((k.worryAt-ratio)/k.worryAt);
- const emotion:BlobEmotion=preview?.emotion??(z.falling||z.bouncing||wrong>.12?'startled':recover>.12?'recovering':z.jumping?(z.t<.15?'preparing':z.t<.55?'ascending':'descending'):ratio<=k.franticAt?'frantic':ratio<=k.panicAt?'panic':ratio<=k.worryAt?'concerned':z.mood==='thrilled'||land>.2?'delighted':z.mood==='bored'||(awarenessAngle!==undefined&&ratio>.85)||(ratio>.9&&t%4200>2900)?'curious':ratio<.85?'focused':'calm');
- const frantic=emotion==='frantic',panic=emotion==='panic'||frantic,worry=emotion==='concerned'||panic,face=EXPRESSION_LIBRARY[emotion];
- const flying=z.jumping?Math.sin(clamp(z.t)*Math.PI):0;
+ const lib=EXPRESSION_LIBRARY,landAge=age('land'),wrongAge=age('wrong'),clearAge=track.eventAge('celebrate');
+ const eventMotion=preview?.event==='launch',progress=eventMotion?clamp(preview.timeMs/Math.max(1,c.timeline.launch.durationMs)):clamp(z.t);
+ const airborne=eventMotion||(!preview&&z.jumping);
+ const eventEmotion:BlobEmotion|undefined=preview?.event==='launch'?(progress<.2?'preparing':progress<.72?'ascending':'descending'):preview?.event==='land'?'relieved':preview?.event==='wrong'?'frustrated':preview?.event==='recover'?'recovering':undefined;
+ const emotion:BlobEmotion=eventEmotion??preview?.emotion??(clearAge!==null&&clearAge<1400?'celebrating':z.falling||z.bouncing||wrong>.12?(wrongAge!==null&&wrongAge>230?'frustrated':'startled'):recover>.12?'recovering':z.jumping?(z.t<.15?'preparing':z.t<.72?'ascending':'descending'):ratio<=k.franticAt?'frantic':ratio<=k.panicAt?'panic':ratio<=k.worryAt?'concerned':landAge!==null&&landAge<520?'relieved':z.mood==='thrilled'?'excited':land>.12?'delighted':z.mood==='bored'||(awarenessAngle!==undefined&&ratio>.85)||(ratio>.9&&t%4200>2900)?'curious':ratio<.85?'focused':'calm');
+ const frantic=emotion==='frantic',panic=emotion==='panic'||frantic,worry=emotion==='concerned'||panic;
+ let face=lib[emotion];
+ if(airborne){face=progress<.2?mix(lib.focused,lib.preparing,progress/.2):progress<.52?mix(lib.preparing,lib.ascending,(progress-.2)/.32):mix(lib.ascending,lib.descending,(progress-.52)/.48);}
+ else if(preview?.event==='land'||(!preview&&emotion==='relieved'))face=mix(lib.descending,lib.relieved,(landAge??0)/140);
+ else if(preview?.event==='wrong'||(!preview&&(emotion==='startled'||emotion==='frustrated')))face=mix(lib.startled,lib.frustrated,((wrongAge??0)-100)/350);
+ else if(!preview&&worry)face=pressureFace(ratio,k);
+ else if(!preview&&emotion==='focused')face=pressureFace(ratio,k);
+ else if(!preview&&emotion==='celebrating')face=mix(lib.relieved,lib.celebrating,(clearAge??0)/260);
+ const flying=airborne?Math.sin(progress*Math.PI):0;const motor=airborne?flightMotion(progress):{compress:0,extend:0,settle:0};
  const angle=z.jumping?Math.atan2(z.target.y-z.y,z.target.x-z.x):z.targetAngle??awarenessAngle??(-Math.PI/2+Math.sin(t*.0018)*.8);
  // Preserve the original hint when already exposed by the engine; no new answer reveal.
  const gazeX=Math.cos(angle)*k.gaze*(frantic?4:2.4),gazeY=Math.sin(angle)*k.gaze*2;
- const wave=k.bodyWave*k.motion,phase=t*(frantic?.026:panic?.012:.004),breath=Math.sin(phase);
+ const wave=k.bodyWave*k.motion,phase=t*.004,breath=Math.sin(phase)+urgency*Math.sin(t*.021)*.45;
  const sway=(breath*(1+urgency*4)+face.lean+flying*3)*wave;
- const top=clamp((face.body+land*9-launch*5+wrong*4-recover*4-flying*5)*wave,-14,15);
- const cheek=clamp((land*7+wrong*4-flying*4+Math.sin(phase-.8)*2)*wave,-8,10);
- const shoulder=clamp((Math.sin(phase-1.1)*2.8+face.body*.25+land*3)*wave,-7,8);
- const waist=clamp((Math.sin(phase-2.1)*2.4-face.body*.18)*wave,-7,7);
+ const top=clamp((face.body+land*9-launch*5+wrong*4-recover*4-flying*5+motor.compress*12-motor.extend*13+motor.settle*5)*wave,-14,15);
+ const cheek=clamp((land*7+wrong*4-flying*4+Math.sin(phase-.8)*2+motor.compress*7-motor.extend*4)*wave,-8,10);
+ const shoulder=clamp((Math.sin(phase-1.1)*2.8+face.body*.25+land*3+motor.compress*5-motor.extend*4)*wave,-7,8);
+ const waist=clamp((Math.sin(phase-2.1)*2.4-face.body*.18+motor.compress*4-motor.extend*5)*wave,-7,7);
  const eye=clamp(face.eye+wrong*.1,.12,1.4),eyeLeft=eye*(frantic?1:blinkAt(t,k.blinkMs,0)),eyeRight=eye*(frantic?1:blinkAt(t,k.blinkMs,90));
  const mouthOpen=clamp(face.mouth+wrong*.18+flying*.08,0,1)*k.mouth;
  return {tint:k.color,emotion,urgency,frantic,panic,worry,sway,top,cheek,shoulder,waist,eyeOpen:(eyeLeft+eyeRight)/2,eyeLeft,eyeRight,gazeX,gazeY,mouthOpen,smile:face.smile,brow:face.brow,land,wrong,recover,launch};

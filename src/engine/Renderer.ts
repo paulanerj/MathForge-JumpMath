@@ -1,3 +1,4 @@
+import {SceneRenderer,type ScenePackage} from '../composer/ScenePackage';
 import {drawAdventurePlatform,drawAdventureHazard,drawAdventureHud,drawAdventureCollapse} from '../adventure/AdventureDraw';
 import {blobPose,traceBlob,type BlobPose,type ExpressionPreview} from '../composer/BlobExpression';
 import { validateWorld, type WorldConfig } from '../composer/WorldConfig';
@@ -506,6 +507,8 @@ export class Renderer {
   config: ZyxConfig;
   lastPlasma: PlasmaPresentationFrame | null = null;
   private skin?:WorldConfig;
+  private sceneRenderer=new SceneRenderer();
+  setScenePackage(scene?:ScenePackage){this.sceneRenderer.set(scene);}
   private expressionPreview?:ExpressionPreview;
   setExpressionPreview(value?:ExpressionPreview){this.expressionPreview=value;}
   private studioTime=false;
@@ -545,6 +548,17 @@ export class Renderer {
     const world=skin?{...baseWorld,structure:skin.material.structure,accent:skin.material.accent}:baseWorld;
     const gap = engine.state.wave ? engine.state.wave.y - engine.state.zyx.y : 9999;
     drawSignature(ctx, world, t, width, height, gap < this.config.wave.warningDistance);
+    this.sceneRenderer.draw(ctx,camX,camY,Math.min(1,engine.state.zyx.currentRow/engine.WIN_CONDITION));
+
+    // Restored levels illuminate the next environment without changing world geometry.
+    if(engine.connectedJourney){
+      const progress=Math.min(1,(engine.restoredWorlds.size+engine.state.zyx.currentRow/engine.WIN_CONDITION)/30);
+      const local=Math.min(1,engine.state.zyx.currentRow/engine.WIN_CONDITION);
+      ctx.save();ctx.fillStyle=skin?.reaction.energyColor??'#80e8ed';
+      for(let i=0;i<10;i++){ctx.globalAlpha=.04+.18*progress+(i<Math.floor(local*10)?.48:.0);ctx.beginPath();ctx.arc(width*.05,height*.2+i*height*.06,2.5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(width*.95,height*.2+i*height*.06,2.5,0,Math.PI*2);ctx.fill();}
+      if(engine.state.status==='level_complete'){ctx.globalAlpha=.9;ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('WORLD RESTORED · '+engine.restoredWorlds.size+'/30',width/2,height*.15);}
+      ctx.restore();
+    }
 
     // 1b. Ambient Target Layer (Layer 1) — environmental number from authoritative math state
     // Drawn in screen space so it sits behind world gameplay but above deep background.
@@ -567,6 +581,7 @@ export class Renderer {
         ctx.globalAlpha = 0.2;
       }
       
+      ctx.globalAlpha*=engine.adventure?.supportOpacity(p)??1;
       drawPlatform(ctx,p,t,isMorticianMode,engine.targetPlatform,world,skin,skin?engine.presentation.labelAlpha(p.rowIdx,skin):1,skin?engine.presentation.activation(p,skin):0);
       ctx.globalAlpha = 1.0;
       drawAdventurePlatform(ctx,engine,p);
@@ -762,7 +777,7 @@ export class Renderer {
       const z=engine.state.zyx,hunter=engine.adventure?.orbiter(engine),gap=engine.state.wave?engine.state.wave.y-z.y:null;
       const awareness=hunter?Math.atan2(hunter.y-(z.y-55),hunter.x-z.x):gap!==null&&gap<engine.config.wave.warningDistance?Math.PI/2:undefined;
       const pose=blobPose(z,engine.state.timeLeft/engine.config.gameplay.turnTimeLimit,engine.presentation,this.skin,this.expressionPreview,awareness);
-      const mood=this.expressionPreview?(pose.frantic?'critical':pose.panic?'danger':pose.emotion==='delighted'?'thrilled':'content'):z.mood;
+      const mood=this.expressionPreview?(pose.frantic?'critical':pose.panic?'danger':['delighted','excited','celebrating','relieved'].includes(pose.emotion)?'thrilled':'content'):z.mood;
       ZYX.draw(ctx,z,mood,this.expressionPreview?.timeMs??engine.presentation.timeMs,engine.state.kilonovaDist,pose);
     }
     else ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,t,engine.state.kilonovaDist);

@@ -41,7 +41,7 @@ export class ComparisonSession {
   }
   private dispatch(id:string){for(const e of this.engines){const p=e.platformManager.platforms.find(p=>p.id===id&&!p.shattered&&p.rowIdx===e.state.zyx.currentRow+1);if(!p||e.state.zyx.jumping||e.state.zyx.bouncing||e.state.zyx.falling||e.state.status!=='playing'){this.fail('Replay target unavailable: '+id);return false;}e.executeJump(p);if(!e.state.zyx.jumping||e.targetPlatform?.id!==id){this.fail('Replay target rejected: '+id);return false;}}return true;}
   private fail(reason:string){this.divergence=reason;this.playing=false;}
-  private check(){const base=JSON.stringify(gameplaySnapshot(this.engines[0]));for(let i=1;i<this.engines.length;i++)if(JSON.stringify(gameplaySnapshot(this.engines[i]))!==base){this.fail(`Gameplay divergence at tick ${this.tickCount}, preview ${i+1}`);return false;}return true;}
+  private check(){if(this.engines.length===1)return true;const base=JSON.stringify(gameplaySnapshot(this.engines[0]));for(let i=1;i<this.engines.length;i++)if(JSON.stringify(gameplaySnapshot(this.engines[i]))!==base){this.fail(`Gameplay divergence at tick ${this.tickCount}, preview ${i+1}`);return false;}return true;}
   step(){if(this.stopped||this.divergence)return;while(this.playback&&this.playbackIndex<this.playback.inputs.length&&this.playback.inputs[this.playbackIndex].tick===this.tickCount){if(!this.dispatch(this.playback.inputs[this.playbackIndex++].platformId))return;}
     if(this.playback&&this.tickCount>=this.playback.ticks){this.playing=false;this.playback=null;return;}
     for(const e of this.engines){e.update(FixedStepClock.STEP_SECONDS);e.frameDecision();}this.tickCount++;this.check();

@@ -35,6 +35,8 @@ export class SoundEngine {
   private pressureTimer = 0;
 
   private muted = false;
+  private musicMix={adaptive:false,pressure:1,fluency:1,achievement:1};
+  setMusicMix(mix:typeof this.musicMix){this.musicMix={adaptive:mix.adaptive===true,pressure:Math.max(0,Math.min(1.5,mix.pressure)),fluency:Math.max(0,Math.min(1.5,mix.fluency)),achievement:Math.max(0,Math.min(1.5,mix.achievement))};}
 
   // ── Lifecycle ────────────────────────────────────────────────────────────
 
@@ -161,7 +163,7 @@ export class SoundEngine {
   }
 
   /** Per-frame layers. Pressure follows the wave warning band, not the turn clock. */
-  update(dt: number, opts: { waveWarning: boolean }): void {
+  update(dt: number, opts: { waveWarning: boolean; decisionPressure?:number }): void {
     if (!this.ctx || this.muted) return;
 
     if (this.momentum >= 0.55) {
@@ -174,10 +176,11 @@ export class SoundEngine {
       this.pulseTimer = 0;
     }
 
-    if (opts.waveWarning) {
+    const pressure=this.musicMix.adaptive?clamp01(opts.decisionPressure??0):0;
+    if (opts.waveWarning || pressure>.4) {
       this.pressureTimer -= dt;
       if (this.pressureTimer <= 0) {
-        this.pressureTimer = 0.9;
+        this.pressureTimer = this.musicMix.adaptive ? .9-.56*pressure : .9;
         this.play('pressure.tick', { momentum: this.momentum });
       }
     } else {
@@ -396,6 +399,7 @@ export class SoundEngine {
   }
 
   private synthProgress(momentum: number): void {
+    if(this.musicMix.achievement===0)return;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const notes = [
@@ -408,7 +412,7 @@ export class SoundEngine {
       const osc = this.ctx!.createOscillator();
       osc.type = 'sine';
       osc.frequency.value = vary(hz, 8);
-      const g = this.envGain(0.08 + momentum * 0.04, 0.04, 0.45, this.bus('transition'), t + i * 0.09);
+      const g = this.envGain((0.08 + momentum * 0.04)*this.musicMix.achievement, 0.04, 0.45, this.bus('transition'), t + i * 0.09);
       osc.connect(g);
       osc.start(t + i * 0.09);
       osc.stop(t + i * 0.09 + 0.55);
@@ -437,25 +441,27 @@ export class SoundEngine {
   }
 
   private synthPulse(momentum: number): void {
+    if(this.musicMix.fluency===0)return;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(70, t);
     osc.frequency.exponentialRampToValueAtTime(40, t + 0.18);
-    const g = this.envGain(0.08 + momentum * 0.06, 0.01, 0.18, this.bus('musical'), t);
+    const g = this.envGain((0.08 + momentum * 0.06)*this.musicMix.fluency, 0.01, 0.18, this.bus('musical'), t);
     osc.connect(g);
     osc.start(t);
     osc.stop(t + 0.22);
   }
 
   private synthPressure(): void {
+    if(this.musicMix.pressure===0)return;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
     osc.frequency.value = vary(SOUND_LANGUAGE.pitchHz.G3, 10);
-    const g = this.envGain(0.06, 0.005, 0.06, this.bus('musical'), t);
+    const g = this.envGain(0.06*this.musicMix.pressure, 0.005, 0.06, this.bus('musical'), t);
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = SOUND_LANGUAGE.register.pressureMaxHz;

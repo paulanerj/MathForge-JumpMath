@@ -21,7 +21,7 @@ const correct=(e:GameEngine)=>e.platformManager.platforms.find(p=>p.rowIdx===e.s
 const world=makePreset('lattice');
 {
  const e=engine();e.renderer.setWorld(world);const initial=gameplaySnapshot(e);const track=new PresentationTrack();
- assert.equal(BLOB_EMOTIONS.length,12);assert.equal(new Set(Object.values(EXPRESSION_LIBRARY).map(v=>JSON.stringify(v))).size,12);
+ assert.equal(BLOB_EMOTIONS.length,16);assert.equal(new Set(Object.values(EXPRESSION_LIBRARY).map(v=>JSON.stringify(v))).size,16);
  for(const emotion of BLOB_EMOTIONS){for(const timeMs of [0,250,2720,2800,5100]){const p=blobPose(e.state.zyx,1,track,world,{emotion,timeMs});assert.equal(p.emotion,emotion);for(const value of Object.values(p))if(typeof value==='number')assert.ok(Number.isFinite(value));e.renderer.setExpressionPreview({emotion,timeMs});e.draw();}}
  assert.deepEqual(gameplaySnapshot(e),initial,'Studio expression preview must not mutate simulation');
  const p=blobPose(e.state.zyx,1,track,world,{emotion:'calm',timeMs:2800+75});assert.notEqual(p.eyeLeft,p.eyeRight);
@@ -30,7 +30,7 @@ const world=makePreset('lattice');
  const legacy=JSON.parse(JSON.stringify(world));delete legacy.extraLayers;for(const clip of Object.values(legacy.timeline) as any[])delete clip.curve;assert.equal(validateWorld(legacy).timeline.land.curve?.enabled,false);
  e.cleanup();
 }
-console.log('PASS: 12 distinct expressions, 60 real renderer poses, independent blink, no gameplay mutation, editable authored curves and old-world migration');
+console.log('PASS: 16 distinct expressions, 80 real renderer poses, independent blink, no gameplay mutation, editable authored curves and old-world migration');
 {
  const a=makePreset('garden'),b=makePreset('observatory');assert.notDeepEqual(a.extraLayers,b.extraLayers);assert.equal(orderedLayers(a.extraLayers).length,2);
  const edit=changeField(a,'extraLayers.b.order',0);const edit2=changeField(edit,'extraLayers.a.order',5);assert.equal(orderedLayers(edit2.extraLayers)[0].id,'b');
