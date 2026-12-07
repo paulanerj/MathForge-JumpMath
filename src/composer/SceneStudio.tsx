@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {defaultNode,emptyScene,parseScene,readSceneRaster,validateScene,MAX_SCENE_JSON,type ScenePackage,type SceneNode} from './ScenePackage';
 /** Direct edits and imported AI scene descriptions share one validated package. */
-export function SceneStudio({scene,onChange,onExport}:{scene:ScenePackage;onChange:(scene:ScenePackage)=>void;onExport:()=>void}){
+export function SceneStudio({scene,onChange,onExport}:{key?:number;scene:ScenePackage;onChange:(scene:ScenePackage)=>void;onExport:()=>void}){
  const [selected,select]=useState(''),[message,setMessage]=useState(''),[json,setJson]=useState('');const node=scene.nodes.find(n=>n.id===selected);
  const apply=(value:ScenePackage)=>{try{onChange(validateScene(value));setMessage('Scene updated.');}catch(e){setMessage(String(e));}};
  const update=(patch:Partial<SceneNode>)=>apply({...scene,nodes:scene.nodes.map(n=>n.id===selected?{...n,...patch}:n)});
