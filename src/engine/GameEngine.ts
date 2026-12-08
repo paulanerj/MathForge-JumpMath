@@ -90,7 +90,7 @@ export class GameEngine {
   prepareContinuation(nextId:string){if(!this.spatialContinuity||this.state.status!=='level_complete')return false;const ok=this.continuity.begin(this.state.schema.id,nextId,this.state.zyx,this.camera);if(ok){this.presentation.signal('awakening');if(this.adventure?.variant==='universe'&&CAMPAIGN_SECTORS.some(s=>s.levels.at(-1)?.id===this.state.schema.id))this.presentation.signal('sectorAwakening');}return ok;}
   readonly restoredWorlds=new Set<string>();
   adventure?:AdventureRuntime;
-  enableAdventure(variant:AdventureVariant='classic',profile?:EncounterProfile){if(this.adventure)return;if((variant==='branching'||variant==='universe')&&(this.state.zyx.currentRow!==0||this.state.zyx.jumping||this.state.score!==0))throw Error('Branching requires a fresh level');this.adventure=new AdventureRuntime(variant,profile);if(this.adventure.branching){this.mathEngine.setRouteAware(true);this.mathEngine.setDivergentRoutes(variant==='universe');this.init();}}
+  enableAdventure(variant:AdventureVariant='classic',profile?:EncounterProfile){if(this.adventure)return;if((variant==='branching'||variant==='universe'||variant==='terrain')&&(this.state.zyx.currentRow!==0||this.state.zyx.jumping||this.state.score!==0))throw Error('Branching requires a fresh level');this.adventure=new AdventureRuntime(variant,profile);if(this.adventure.branching){this.mathEngine.setRouteAware(true);this.mathEngine.setDivergentRoutes(variant==='universe');this.init();}}
 
   private visibilityPaused = false;
   private lastPerfReport = 0;
@@ -168,7 +168,7 @@ export class GameEngine {
     this.adventure?.reset();
     this.challengeTrace.reset();
     this.platformManager.reset();
-    const session = this.mathEngine.initializeSession(this.state.schema, this.config.platform.initialSpawnRows);
+    const session = this.mathEngine.initializeSession(this.state.schema, this.adventure?.terrain?this.WIN_CONDITION:this.config.platform.initialSpawnRows);
     this.state.zyx.val = session.initialZyxVal;
     for (const item of session.initialChallenges) {
       this.platformManager.spawnRow(
@@ -631,7 +631,7 @@ export class GameEngine {
     z.bark = undefined;
     this.platformManager = new PlatformManager(this.config.platform,this.worldOrigin);
     this.challengeTrace.reset();
-    const session = this.mathEngine.initializeSession(this.state.schema, this.config.platform.initialSpawnRows);
+    const session = this.mathEngine.initializeSession(this.state.schema, this.adventure?.terrain?this.WIN_CONDITION:this.config.platform.initialSpawnRows);
     z.val = session.initialZyxVal;
     for (const item of session.initialChallenges) {
       this.platformManager.spawnRow(
@@ -735,8 +735,9 @@ export class GameEngine {
     this.adventure?.recover();
     const pose = this.safePose;
     const z = this.state.zyx;
-    z.x = pose.x;
-    z.y = pose.y;
+    const carrier=this.adventure?.carrier(this);
+    z.x = carrier?.x??pose.x;
+    z.y = carrier?.y??pose.y;
     z.currentRow = pose.row;
     z.val = pose.val;
     z.jumping = false;
@@ -766,8 +767,8 @@ export class GameEngine {
     const rawPv = this.state.schema.progressionVector;
     const mag = Math.hypot(rawPv.x, rawPv.y) || 1;
     const rowStep = (rawPv.x / mag) * this.platformManager.gapY;
-    this.camera.x = rawPv.x !== 0 ? (z.currentRow + 0.5) * rowStep : 0;
-    this.camera.y = z.y - this.config.camera.targetOffsetY;
+    if(!this.adventure?.terrain){this.camera.x = rawPv.x !== 0 ? (z.currentRow + 0.5) * rowStep : 0;
+    this.camera.y = z.y - this.config.camera.targetOffsetY;}
     this.evaluateActionableRowFraming();
     telemetry.recordEvent('RECOVERY', 'recovery_shield_started', {
       row: pose.row,
@@ -913,8 +914,7 @@ export class GameEngine {
       this.audio.update(dt, { waveWarning, decisionPressure:1-this.state.timeLeft/this.config.gameplay.turnTimeLimit });
       if (this.state.timeLeft <= 0) {
         this.state.timeLeft = 0;
-        this.triggerDeath('void', 'timer');
-        return;
+        if(!this.adventure?.terrain){this.triggerDeath('void', 'timer');return;}
       }
 
       let logicalY = zyx.y;
@@ -987,6 +987,15 @@ export class GameEngine {
       // Y keeps its follow. X on a sideways route moves from this row's center
       // to the destination row's center during the jump, then stays there.
       // Landing must not aim at the row after the one just reached.
+      if(this.adventure?.terrain){
+        // A single bounded camera update per simulation tick; anticipate the landing row.
+        const z=this.state.zyx,shape=realmForLevel(this.state.schema.theme).platform,viewport=logicalSize(this.canvas);
+        const aim=(p:{x:number;y:number;currentRow:number})=>frameAction({x:p.x,y:p.y-this.config.camera.targetOffsetY},viewport,this.platformManager.platforms,shape,p);
+        const current=aim({x:z.x,y:logicalY,currentRow:z.currentRow});
+        const dest=z.jumping&&this.targetPlatform?aim({x:z.target.x,y:z.target.y,currentRow:this.targetPlatform.rowIdx}):current;
+        const u=z.jumping?Math.min(1,Math.max(0,z.t)):0,w=u*u*(3-2*u);
+        this.camera.pan(dt,current.x+(dest.x-current.x)*w,current.y+(dest.y-current.y)*w);
+      }else{
       this.camera.update(dt, 0, logicalY);
       if (pv.x !== 0) {
         const rowStepX = pv.x * this.platformManager.gapY;
@@ -999,7 +1008,8 @@ export class GameEngine {
           this.camera.x = here;
         }
       }
-      if (this.platformManager.platforms.length > this.config.gameplay.platformPruneThreshold) {
+      }
+      if (!this.adventure?.terrain&&this.platformManager.platforms.length > this.config.gameplay.platformPruneThreshold) {
         const minKeepRow = zyx.currentRow - this.config.gameplay.platformPruneRowsBehind;
         this.platformManager.platforms = this.platformManager.platforms.filter(p => p.rowIdx >= minKeepRow);
         this.mathEngine.pruneChallengesBeforeRow(minKeepRow);
@@ -1114,7 +1124,9 @@ export class GameEngine {
       if (typeof committed === 'number') this.state.zyx.val = committed;
       else if (nextZyxVal !== undefined) this.state.zyx.val = nextZyxVal;
       const nextRowIdx = this.platformManager.rowCursor;
-      if(regenerate){
+      if(this.adventure?.terrain){
+        // The full finite sector was published before play. Never regenerate or append on landing.
+      }else if(regenerate){
         // No previously displayed speculative answer survives a divergent commitment.
         const row=this.state.zyx.currentRow;
         this.platformManager.platforms=this.platformManager.platforms.filter(p=>p.rowIdx<=row);
@@ -1156,6 +1168,7 @@ export class GameEngine {
 
   /** Shared stationary decision framing for live and synchronized studio hosts. */
   frameDecision() {
+    if(this.adventure?.terrain)return; // terrain owns projection during the simulation update
     const z=this.state.zyx;
     if(this.state.status==='playing' && !z.jumping && !z.bouncing && !z.falling) {
       const next=frameAction(this.camera,logicalSize(this.canvas),this.platformManager.platforms,realmForLevel(this.state.schema.theme).platform,z);
