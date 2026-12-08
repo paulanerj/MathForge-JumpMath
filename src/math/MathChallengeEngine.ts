@@ -295,6 +295,17 @@ export class MathChallengeEngine {
     return result;
   }
 
+  /** Regrade a particular option on an already-earned row. Cached original success
+   * must never certify a different, incorrect replay choice. No ledger mutation. */
+  evaluateEarnedAnswer(challengeId:string,selectedOptionId:string):MathChallengeResult {
+    const challenge=this.activeChallenges.get(challengeId);
+    if(!challenge||!this.resolvedChallenges.has(challengeId))throw Error('Replay requires an earned challenge');
+    const result=this.getModeOrThrow(challenge.modeId).evaluateResult(challenge,selectedOptionId);
+    const option=challenge.options.find(o=>o.id===selectedOptionId);
+    if(option?.route)result.correct=validateRouteOption(option,challenge.correctAnswer);
+    return {...result,alreadyResolved:true};
+  }
+
   getChallengeForRow(rowIdx: number): MathChallenge | undefined {
     return this.challengesByRow.get(rowIdx);
   }
