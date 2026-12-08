@@ -7,7 +7,7 @@ export interface TerrainTrajectory {kind:TerrainMotion;amplitudeX:number;amplitu
 export function terrainTrajectory(p:Pick<Platform,'rowIdx'|'id'>):TerrainTrajectory{
  const lane=Number(p.id.match(/_p(\d+)$/)?.[1]??0);
  const kind=p.rowIdx<=0?'stable':TERRAIN_MOTIONS[(p.rowIdx+lane)%TERRAIN_MOTIONS.length];
- return {kind,amplitudeX:kind==='stable'||kind==='vertical'?0:24,amplitudeY:kind==='stable'||kind==='horizontal'?0:20,period:4.8+(p.rowIdx%3)*.6,phase:lane*.4};
+ return {kind,amplitudeX:kind==='stable'||kind==='vertical'?0:24,amplitudeY:kind==='stable'||kind==='horizontal'?0:kind==='circular'?24:20,period:4.8+(p.rowIdx%3)*.6,phase:lane*.4};
 }
 /** Fixed origin; no integration drift. Circle is an ellipse at unequal radii. */
 export function terrainPosition(origin:Vector2D,trajectory:TerrainTrajectory,seconds:number):Vector2D{
