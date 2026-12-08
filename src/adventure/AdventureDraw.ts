@@ -8,6 +8,22 @@ export const HUNTER_ART:Record<HunterPath,{body:string;edge:string;aspect:number
 export function drawAdventurePlatform(ctx:CanvasRenderingContext2D,e:GameEngine,p:Platform){
  const a=e.adventure;if(!a||p.shattered||p.rowIdx<e.state.zyx.currentRow)return;
  const type=a.supportKind(p);ctx.save();
+ if(a.gravity&&a.support===p.id&&a.gate){
+  const g=a.gate,t=terrainTrajectory(p),left=Math.max(0,g.at-a.time),u=Math.max(0,Math.min(1,1-left/GRAVITY_TERRAIN.warning));
+  // Retraction is visible before the collision phase. The number is never hidden.
+  ctx.save();ctx.strokeStyle='#e9c9a0';ctx.fillStyle='#826f61';ctx.lineWidth=2;ctx.globalAlpha=.65+.35*u;
+  if(g.kind==='obstruction'){
+   const x=g.origin.x+t.amplitudeX*.65+GRAVITY_TERRAIN.bodyHalf;
+   const y=g.origin.y-102-36*(1-u);
+   ctx.fillRect(x,y,13,84+36*u);ctx.strokeRect(x,y,13,84+36*u);
+   ctx.beginPath();ctx.moveTo(x-7,y+65);ctx.lineTo(x-17,y+65);ctx.stroke();
+  }else{
+   const y=g.origin.y+t.amplitudeY+12;
+   const inset=(1-u)*22;ctx.fillRect(g.origin.x-49+inset,y,98-inset*2,8);ctx.strokeRect(g.origin.x-49+inset,y,98-inset*2,8);
+  }
+  ctx.fillStyle=left<=GRAVITY_TERRAIN.warning?'#ffb28c':'#d6bc96';
+  ctx.fillRect(p.x-30,p.y+18,60*Math.min(1,left/Math.max(.01,a.supportDuration)),3);ctx.restore();
+ }
  if(type==='breakaway'||type==='temporary'||type==='fading'){
   const active=a.support===p.id,left=active?a.remaining():null;
   // Short irregular fissures integrated into the platform's top surface. No V glyphs.
