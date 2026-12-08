@@ -89,7 +89,8 @@ const ZYX = (() => {
 
     ctx.save();
     ctx.translate(pose?.sway??0, -100+(pose?.top??0));
-    ctx.rotate(filamentRot);
+    // Secondary motion must never bend an explicitly authorized directional hint.
+    ctx.rotate(filamentRot+(g.targetAngle===undefined?(pose?.antennaFlex??0):0));
 
     // Filaments (Arc lines)
     ctx.strokeStyle = pal.filamentCore;
