@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-11A Whole-body Character Performance R1",
-  "status": "Isolated engineering candidate; exact-commit qualification pending; no production promotion.",
+  "candidate": "JM-AUTO-12 The Living Terrain R1",
+  "status": "Isolated terrain-first preview; qualification pending, no production promotion.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_11A.md",
+  "report": "docs/JM_AUTO_12.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -41,7 +41,8 @@
     "archive": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&scene=archive",
     "livingUniverse": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=archive",
     "livingCharacter": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern",
-    "characterIntelligence": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern"
+    "characterIntelligence": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern",
+    "livingTerrain": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=7&connected=2&scene=lantern"
   },
-  "parentCandidate": "1a14cec161026c8a5ee43dcd5eef3848fdbce373"
+  "parentCandidate": "9d8b902c5d6808ce3c8d455bc733155ca30b6abf"
 }
