@@ -16,7 +16,7 @@ export function drawAdventurePlatform(ctx:CanvasRenderingContext2D,e:GameEngine,
  // Movement is communicated by actual movement; a restrained horizontal seam reads as material, not a menu arrow.
  // Moving supports communicate motion through their authoritative position; no extra glyph.
  if(type==='spring'){ctx.globalAlpha=.8;ctx.strokeStyle='#a5e4cd';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(p.x-31,p.y-8);ctx.quadraticCurveTo(p.x-27,p.y-13,p.x-23,p.y-8);ctx.moveTo(p.x+23,p.y-8);ctx.quadraticCurveTo(p.x+27,p.y-13,p.x+31,p.y-8);ctx.stroke();}
- if(a.branching&&p.route&&p.rowIdx===e.state.zyx.currentRow+1){ctx.globalAlpha=.95;ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle=p.route.reward?'#f5d29b':'#b7e1d2';ctx.fillText(p.route.reward?`+${p.route.reward} energy · ${p.route.supportSeconds}s`:'Normal support',p.x,p.y+30);}
+ if(a.branching&&!a.terrain&&p.route&&p.rowIdx===e.state.zyx.currentRow+1){ctx.globalAlpha=.95;ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle=p.route.reward?'#f5d29b':'#b7e1d2';ctx.fillText(p.route.reward?`+${p.route.reward} energy · ${p.route.supportSeconds}s`:'Normal support',p.x,p.y+30);}
  if(p.rowIdx===e.state.zyx.currentRow+1&&(!a.living||a.hasGem(p,e.state.zyx.currentRow))){ctx.globalAlpha=1;gem(ctx,p.x,p.y-34,5);}
  ctx.restore();
 }
