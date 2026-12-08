@@ -1125,7 +1125,7 @@ export class GameEngine {
       });
       this.travelPreview = null;
       this.state.zyx.currentRow = this.targetPlatform.rowIdx;
-      this.presentation.commit(this.targetPlatform);
+      if(replay)this.presentation.signal('land');else this.presentation.commit(this.targetPlatform);
       this.adventure?.onLand(this.targetPlatform,this,!replay);
       if(!replay){this.state.score++;this.state.combo++;this.correctInRow++;}
       const isPerfect = this.state.timeLeft > this.config.flow.minTimeLeft;
