@@ -687,7 +687,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
       {/* Canvas always present when needed */}
       {(screen === 'playing' || screen === 'cleared' || screen === 'ready') && (<>
         {initialAdventure==='living'&&screen==='playing'&&<button type="button" className="adventure-stabilize" data-ui="true" onClick={()=>{const e=engineRef.current;if(e)e.adventure?.stabilize(e);}}>Stabilize · 2 energy</button>}
-        {(initialAdventure==='world'||initialAdventure==='expedition'||initialAdventure==='branching'||initialAdventure==='universe')&&screen==='playing'&&<div ref={inventoryRef} className="adventure-inventory" data-ui="true" aria-label="Adventure powers"><span data-energy="true">Energy 0</span>
+        {(initialAdventure==='world'||initialAdventure==='expedition'||initialAdventure==='branching'||initialAdventure==='universe'||initialAdventure==='terrain')&&screen==='playing'&&<div ref={inventoryRef} className="adventure-inventory" data-ui="true" aria-label="Adventure powers"><span data-energy="true">Energy 0</span>
           <button data-power="stabilize" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'stabilize');}}>Stabilize · 2</button>
           <button data-power="time" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'time');}}>Time +2s · 2</button>
           <button data-power="shield" disabled onClick={()=>{const e=engineRef.current;if(e)e.adventure?.usePower(e,'shield');}}>Shield · 3</button>
