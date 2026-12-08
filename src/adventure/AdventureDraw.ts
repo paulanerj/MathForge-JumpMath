@@ -1,6 +1,8 @@
 import type {GameEngine} from '../engine/GameEngine';
 import type {Platform} from '../types';
 import type {HunterPath} from './AdventureRules';
+import {GRAVITY_TERRAIN} from './GravityTerrain';
+import {terrainTrajectory} from './TerrainMotion';
 export const HUNTER_ART:Record<HunterPath,{body:string;edge:string;aspect:number;wing:number}>={ellipse:{body:'#b77b54',edge:'#f3d4ad',aspect:.76,wing:1},'figure-eight':{body:'#827fa9',edge:'#d4ccf1',aspect:.9,wing:1.1},patrol:{body:'#688f89',edge:'#bde4d2',aspect:.63,wing:.8},sweep:{body:'#bd786e',edge:'#f0b9a6',aspect:.72,wing:1.2}};
 /** Behavior cues are material details, not dropdown-style UI arrows. Never reveal correctness. */
 export function drawAdventurePlatform(ctx:CanvasRenderingContext2D,e:GameEngine,p:Platform){
