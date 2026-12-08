@@ -2,7 +2,7 @@ import type {Platform,Vector2D} from '../types';
 import {terrainPosition,terrainTrajectory} from './TerrainMotion';
 
 /** World units and seconds. Independent of answer, Flow and render time. */
-export const GRAVITY_TERRAIN=Object.freeze({gravity:760,maxFallSpeed:680,minDecision:3,warning:1.2,reachX:460,reachUp:280,reachDown:75,bodyHalf:16});
+export const GRAVITY_TERRAIN=Object.freeze({gravity:760,maxFallSpeed:680,minDecision:3,warning:1.2,reachX:460,reachUp:410,reachDown:75,bodyHalf:16});
 export interface ReleaseGate {kind:'obstruction'|'edge';at:number;origin:Vector2D;side:number}
 export interface FallMotion {vx:number;vy:number;row:number}
 export function positionAt(p:Platform,origin:Vector2D,time:number){return terrainPosition(origin,terrainTrajectory(p),time);}
