@@ -629,7 +629,7 @@ export class Renderer {
       // In the divergent mode, answers beyond a pending choice are speculative.
       const activeRow=engine.state.zyx.currentRow+1;
       const pendingBranch=engine.adventure?.variant==='universe'&&engine.mathEngine.getChallengeForRow(activeRow)?.modeId==='SUM_TO'&&activeRow%3===2;
-      const labelAlpha=pendingBranch&&p.rowIdx>activeRow?0:skin?engine.presentation.labelAlpha(p.rowIdx,skin):1;
+      const labelAlpha=engine.adventure?.terrain?1:pendingBranch&&p.rowIdx>activeRow?0:skin?engine.presentation.labelAlpha(p.rowIdx,skin):1;
       drawPlatform(ctx,p,t,isMorticianMode,engine.targetPlatform,world,skin,labelAlpha,skin?engine.presentation.activation(p,skin):0);
       ctx.globalAlpha = 1.0;
       drawAdventurePlatform(ctx,engine,p);
