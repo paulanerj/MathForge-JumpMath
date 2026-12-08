@@ -1,3 +1,4 @@
+import {terrainPosition,terrainTrajectory} from './TerrainMotion';
 import {physicalUrgency} from '../composer/ThreatAwareness';
 import {defaultEncounter,validateEncounter,type EncounterProfile} from './EncounterProfile';
 import type {GameEngine} from '../engine/GameEngine';
@@ -6,10 +7,10 @@ import type {Platform} from '../types';
 export const ADVENTURE_RULES=Object.freeze({breakawaySeconds:5,moveAmplitude:12,movePeriod:3.2,orbiterPeriod:3.6,orbiterRadius:19,shieldCost:3});
 export type AdventureFailure='collapse'|'orbiter';
 export type PlatformBehavior='stable'|'breakaway'|'moving'|'temporary'|'fading'|'spring';
-export type AdventureVariant='classic'|'living'|'world'|'expedition'|'branching'|'universe';
+export type AdventureVariant='classic'|'living'|'world'|'expedition'|'branching'|'universe'|'terrain';
 export type HunterPath='ellipse'|'figure-eight'|'patrol'|'sweep';
 export function behavior(row:number):PlatformBehavior{return row<=0?'stable':row%3===1?'breakaway':row%3===2?'moving':'stable';}
-export function adventureVariantFromSearch(search:string):AdventureVariant|undefined{const q=new URLSearchParams(search);if(q.get('reviewMode')!=='1')return;return q.get('adventure')==='1'?'classic':q.get('adventure')==='2'?'living':q.get('adventure')==='3'?'world':q.get('adventure')==='4'?'expedition':q.get('adventure')==='5'?'branching':q.get('adventure')==='6'?'universe':undefined;}
+export function adventureVariantFromSearch(search:string):AdventureVariant|undefined{const q=new URLSearchParams(search);if(q.get('reviewMode')!=='1')return;return q.get('adventure')==='1'?'classic':q.get('adventure')==='2'?'living':q.get('adventure')==='3'?'world':q.get('adventure')==='4'?'expedition':q.get('adventure')==='5'?'branching':q.get('adventure')==='6'?'universe':q.get('adventure')==='7'?'terrain':undefined;}
 export function adventureFromSearch(search:string){return adventureVariantFromSearch(search)!==undefined;}
 /** All positions and clocks are in world units, not presentation units. */
 export function hunterPosition(path:HunterPath,phase:number){
@@ -26,11 +27,12 @@ export class AdventureRuntime {
  private supportBonus=0;private supportBase:number=ADVENTURE_RULES.breakawaySeconds;private springSupport=false;private flightSpring=false;private secondaryDisabled=false;private flightGem=false;private flightBonus=false;private boostUsed=false;private launchRatio=1;private stabilized=false;private warningSent=false;private lastCue:number|null=null;
  readonly encounter:EncounterProfile;
  constructor(readonly variant:AdventureVariant='classic',profile:EncounterProfile=defaultEncounter()){this.encounter=Object.freeze(validateEncounter(profile));}
+ get terrain(){return this.variant==='terrain';}
  get living(){return this.variant!=='classic';}
  get world(){return this.variant==='world'||this.expedition;}
  get expedition(){return this.variant==='expedition'||this.branching;}
- get branching(){return this.variant==='branching'||this.variant==='universe';}
- supportKind(p:Platform):PlatformBehavior{return this.branching&&p.route?.supportSeconds?'temporary':this.platformBehavior(p.rowIdx);}
+ get branching(){return this.variant==='branching'||this.variant==='universe'||this.terrain;}
+ supportKind(p:Platform):PlatformBehavior{if(this.terrain)return terrainTrajectory(p).kind==='stable'?'stable':'moving';return this.branching&&p.route?.supportSeconds?'temporary':this.platformBehavior(p.rowIdx);}
  platformBehavior(row:number):PlatformBehavior{return this.world&&row>0?(row%9===6?'spring':row%9===7?'fading':row%6===4?'temporary':behavior(row)):behavior(row);}
  reset(){this.time=0;this.energy=0;this.chain=0;this.chainRewards=0;this.routeGems=0;this.fluency=.5;this.manualShieldUses=0;this.timeBoostUses=0;this.flightGem=false;this.flightBonus=false;this.springSupport=false;this.flightSpring=false;this.secondaryDisabled=false;this.boostUsed=false;this.launchRatio=1;this.supportBase=ADVENTURE_RULES.breakawaySeconds;this.shieldHits=0;this.failures=0;this.failure=null;this.stabilizerUses=0;this.collected=0;this.standingSince=0;this.supportId=null;this.origins.clear();this.locked.clear();this.earned.clear();this.rowStart=0;this.hazardDisabled=false;this.checkedRow=-1;this.shieldUntil=0;this.supportBonus=0;this.stabilized=false;this.warningSent=false;this.lastCue=null;}
  get support(){return this.supportId;}
@@ -42,7 +44,7 @@ export class AdventureRuntime {
  onWrong(p:Platform){this.locked.delete(p.id);this.checkedRow=-1;this.flightGem=false;this.flightBonus=false;if(this.world){this.chain=0;this.fluency*=.75;}}
  /** Every option gets the same visible gem; only confirmed correct commitment can collect it. */
  hasGem(p:Platform,currentRow:number){return this.living&&!this.world&&p.rowIdx===currentRow+1&&!p.shattered&&!this.earned.has(p.id);}
- onLand(p:Platform,e?:GameEngine){this.locked.add(p.id);if(!this.earned.has(p.id)){this.earned.add(p.id);this.energy++;if(this.branching&&p.route){this.energy+=p.route.reward;e?.presentation.signal('branch');}if(this.living){this.collected++;e?.presentation.signal('collect');e?.audio.play('adventure.collect');}if(this.world){this.chain++;this.fluency=this.fluency*.75+this.launchRatio*.25;if(this.flightGem){this.routeGems++;this.energy++;if(this.flightBonus){this.routeGems++;this.energy++;}}if(this.chain%3===0){this.chainRewards++;this.energy++;}}}this.flightGem=false;this.flightBonus=false;this.boostUsed=false;const kind=this.supportKind(p);this.supportId=kind==='breakaway'||kind==='temporary'||kind==='fading'?p.id:null;this.springSupport=kind==='spring';this.flightSpring=false;this.supportBase=this.branching&&p.route?.supportSeconds?p.route.supportSeconds:kind==='temporary'?4:kind==='fading'?4.5:ADVENTURE_RULES.breakawaySeconds;this.standingSince=this.time;this.rowStart=this.time;this.hazardDisabled=false;this.secondaryDisabled=false;this.checkedRow=-1;this.supportBonus=0;this.stabilized=false;this.warningSent=false;this.lastCue=null;}
+ onLand(p:Platform,e?:GameEngine){this.locked.add(p.id);if(!this.earned.has(p.id)){this.earned.add(p.id);this.energy++;if(this.branching&&p.route){this.energy+=p.route.reward;e?.presentation.signal('branch');}if(this.living){this.collected++;e?.presentation.signal('collect');e?.audio.play('adventure.collect');}if(this.world){this.chain++;this.fluency=this.fluency*.75+this.launchRatio*.25;if(this.flightGem){this.routeGems++;this.energy++;if(this.flightBonus){this.routeGems++;this.energy++;}}if(this.chain%3===0){this.chainRewards++;this.energy++;}}}this.flightGem=false;this.flightBonus=false;this.boostUsed=false;const kind=this.supportKind(p);this.supportId=kind==='breakaway'||kind==='temporary'||kind==='fading'?p.id:null;this.springSupport=kind==='spring';this.flightSpring=false;this.supportBase=this.branching&&!this.terrain&&p.route?.supportSeconds?p.route.supportSeconds:kind==='temporary'?4:kind==='fading'?4.5:ADVENTURE_RULES.breakawaySeconds;this.standingSince=this.time;this.rowStart=this.time;this.hazardDisabled=false;this.secondaryDisabled=false;this.checkedRow=-1;this.supportBonus=0;this.stabilized=false;this.warningSent=false;this.lastCue=null;}
  recover(){this.failure=null;this.flightSpring=false;this.flightGem=false;this.flightBonus=false;this.boostUsed=false;if(this.world){this.chain=0;this.fluency*=.75;}this.standingSince=this.time;this.rowStart=this.time;this.hazardDisabled=true;this.shieldUntil=0;this.supportBonus=0;this.stabilized=false;this.warningSent=false;this.lastCue=null;}
  /** Explicit power choice: spend earned energy only while standing on breakaway support. */
  stabilize(e:GameEngine){if(!this.living||!this.supportId||this.stabilized||this.energy<2||e.state.status!=='playing'||e.state.zyx.jumping||e.state.zyx.bouncing||e.state.zyx.falling||this.remaining()===0)return false;this.energy-=2;this.supportBonus=2;this.stabilized=true;this.stabilizerUses++;e.presentation.signal('shield');e.audio.play('adventure.shield');return true;}
@@ -68,10 +70,10 @@ export class AdventureRuntime {
  /** Route gems are world objects on the launch-to-destination arc, not answer labels.
   * All lanes use the same recipe; a touched gem is only paid after a correct landing. */
  routeGem(e:GameEngine,p:Platform){const z=e.state.zyx,start=z.jumping?z.start:z,flight=this.flightProfile(e,z.jumping);const drift=Math.sin(this.time*2.1+p.rowIdx)*25;return {id:p.id,x:(start.x+p.x)/2+drift,y:(start.y+p.y)/2-flight.apex-44,r:9,bonus:this.expedition&&Math.cos((this.time-this.rowStart)*Math.PI/1.4)<-.72};}
- routeObjects(e:GameEngine){if(!this.world)return [];const z=e.state.zyx;return e.platformManager.platforms.filter(p=>p.rowIdx===z.currentRow+1&&!p.shattered&&!(z.jumping&&this.flightGem&&p.id===e.targetPlatform?.id)).map(p=>this.routeGem(e,p));}
+ routeObjects(e:GameEngine){if(!this.world||this.terrain)return [];const z=e.state.zyx;return e.platformManager.platforms.filter(p=>p.rowIdx===z.currentRow+1&&!p.shattered&&!(z.jumping&&this.flightGem&&p.id===e.targetPlatform?.id)).map(p=>this.routeGem(e,p));}
  hunterPath(row:number):HunterPath{return this.branching&&this.encounter.primary!=='campaign'?this.encounter.primary:!this.living?'ellipse':this.world&&row>=9?'sweep':(['ellipse','figure-eight','patrol'] as const)[Math.max(0,Math.floor(row/3)-1)%3];}
  hunterPeriod(row:number){return !this.living?ADVENTURE_RULES.orbiterPeriod:Math.max(2.6,ADVENTURE_RULES.orbiterPeriod-Math.floor(row/3)*.15+(this.world?(.5-this.fluency)*.8:0))/(this.branching?this.encounter.pace:1);}
- orbiter(e:GameEngine,at=this.time,path?:HunterPath){const next=e.state.zyx.currentRow+1;if(next%3!==0||this.hazardDisabled)return null;
+ orbiter(e:GameEngine,at=this.time,path?:HunterPath){const next=e.state.zyx.currentRow+1;if(this.terrain||next%3!==0||this.hazardDisabled)return null;
   const row=e.platformManager.platforms.filter(p=>p.rowIdx===next);if(row.length!==3)return null;
   const cx=row.reduce((s,p)=>s+p.x,0)/3,cy=row.reduce((s,p)=>s+p.y,0)/3;
   const phase=(at-this.rowStart)/this.hunterPeriod(next)*Math.PI*2,kind=path??this.hunterPath(next),offset=hunterPosition(kind,phase);
@@ -128,19 +130,21 @@ export class AdventureRuntime {
   return true;
  }
  /** Exact same movement formula for rendered platforms and predictor. */
- private position(e:GameEngine,p:Platform,at:number){const pv=e.state.schema.progressionVector,mag=Math.hypot(pv.x,pv.y)||1;const base=this.origins.get(p.id)??p;
+ /** The committed carrier is identified by the earned/locked landing, never by guessed correctness. */
+ carrier(e:GameEngine){return this.terrain?e.platformManager.platforms.find(p=>p.rowIdx===e.state.zyx.currentRow&&this.locked.has(p.id)):undefined;}
+ private position(e:GameEngine,p:Platform,at:number){if(this.terrain)return terrainPosition(this.origins.get(p.id)??p,terrainTrajectory(p),at);const pv=e.state.schema.progressionVector,mag=Math.hypot(pv.x,pv.y)||1;const base=this.origins.get(p.id)??p;
   const offset=Math.sin(at*Math.PI*2/ADVENTURE_RULES.movePeriod)*ADVENTURE_RULES.moveAmplitude;
   return {x:base.x-pv.y/mag*offset,y:base.y+pv.x/mag*offset};}
  safeJump(e:GameEngine,p:Platform,wait=0){const z=e.state.zyx,k=e.config.jump,flight=this.flightProfile(e),duration=1/flight.speed;
   if(!Number.isFinite(wait)||wait<0)return false;
-  if(this.expedition&&(wait>= (this.remaining()??Infinity)||wait+duration+1/60>=e.state.timeLeft))return false;
-  const wave=e.state.wave,collision=e.config.wave.proximityCollisionDist;let previousY=z.y;
+  if(this.expedition&&(wait>= (this.remaining()??Infinity)||(!this.terrain&&wait+duration+1/60>=e.state.timeLeft)))return false;
+  const wave=e.state.wave,collision=e.config.wave.proximityCollisionDist;const carrier=this.carrier(e),start=carrier&&this.origins.has(carrier.id)?this.position(e,carrier,this.time+wait):z;let previousY=start.y;
   const waveAt=(elapsed:number)=>wave?wave.y-wave.speed*Math.max(0,elapsed-e.plasmaShield):Infinity;
-  if(this.expedition&&wave&&!wave.hit&&waveAt(wait)<=z.y+collision)return false;
+  if(this.expedition&&wave&&!wave.hit&&waveAt(wait)<=start.y+collision)return false;
   for(let i=0;i<=Math.ceil(duration*60);i++){const seconds=Math.min(duration,i/60),u=seconds/duration;
    const arc=u<k.arcKeyframe1?u/k.arcKeyframe1*.5:u<k.arcKeyframe2?.5:.5+(u-k.arcKeyframe2)/(1-k.arcKeyframe2)*.5;
-   const target=this.living&&this.platformBehavior(p.rowIdx)==='moving'&&!this.locked.has(p.id)&&this.origins.has(p.id)?this.position(e,p,this.time+wait+seconds):p;
-   const x=z.x+(target.x-z.x)*u,y=z.y+(target.y-z.y)*u-Math.sin(arc*Math.PI)*flight.apex-44;
+   const target=(this.terrain||this.living&&this.platformBehavior(p.rowIdx)==='moving'&&!this.locked.has(p.id))&&this.origins.has(p.id)?this.position(e,p,this.time+wait+seconds):p;
+   const x=start.x+(target.x-start.x)*u,y=start.y+(target.y-start.y)*u-Math.sin(arc*Math.PI)*flight.apex-44;
    if(this.expedition&&wave&&!wave.hit&&waveAt(wait+seconds)<=previousY+collision)return false;previousY=y+44;
    if(this.hazards(e,this.time+wait+seconds).some(o=>Math.hypot(x-o.x,y-o.y)<o.r+23))return false;
   }return true;
@@ -157,10 +161,11 @@ export class AdventureRuntime {
  }
  advance(e:GameEngine,dt:number){if(e.state.status!=='playing')return;this.time+=dt;const z=e.state.zyx;
   const live=new Set(e.platformManager.platforms.map(p=>p.id));for(const id of this.origins.keys())if(!live.has(id))this.origins.delete(id);for(const id of this.locked)if(!live.has(id))this.locked.delete(id);
-  for(const p of e.platformManager.platforms){if(p.shattered||p.rowIdx!==z.currentRow+1||this.platformBehavior(p.rowIdx)!=='moving'||this.locked.has(p.id))continue;
+  for(const p of e.platformManager.platforms){if(p.shattered||(!this.terrain&&(p.rowIdx!==z.currentRow+1||this.platformBehavior(p.rowIdx)!=='moving'||this.locked.has(p.id))))continue;
    if(!this.origins.has(p.id))this.origins.set(p.id,{x:p.x,y:p.y});Object.assign(p,this.position(e,p,this.time));
    if(this.living&&z.jumping&&e.targetPlatform?.id===p.id)z.target={x:p.x,y:p.y};
   }
+  if(this.terrain){const carrier=this.carrier(e);if(carrier){if(z.bouncing){z.target={x:carrier.x,y:carrier.y};}else if(!z.jumping&&!z.falling){z.x=carrier.x;z.y=carrier.y;}}}
   const remaining=this.remaining();
   if(!z.jumping&&!z.bouncing&&!z.falling&&remaining===0){this.fail(e,'collapse');return;}
   if(this.living&&!z.jumping&&!z.bouncing&&!z.falling&&remaining!==null&&remaining<=1.5&&!this.warningSent){this.warningSent=true;e.presentation.signal('warning');e.audio.play('adventure.warning');}
@@ -168,7 +173,7 @@ export class AdventureRuntime {
   if(!z.jumping&&!z.bouncing&&!z.falling&&this.checkedRow!==z.currentRow){this.checkedRow=z.currentRow;this.ensureFair(e);}
  }
  contact(e:GameEngine){if(e.state.status!=='playing'||!e.state.zyx.jumping)return false;
-  const z=e.state.zyx;if(this.world&&e.targetPlatform&&!this.flightGem){const g=this.routeGem(e,e.targetPlatform);if(Math.hypot(z.x-g.x,z.y-44-g.y)<g.r+18){this.flightGem=true;this.flightBonus=g.bonus;}}
+  const z=e.state.zyx;if(this.world&&!this.terrain&&e.targetPlatform&&!this.flightGem){const g=this.routeGem(e,e.targetPlatform);if(Math.hypot(z.x-g.x,z.y-44-g.y)<g.r+18){this.flightGem=true;this.flightBonus=g.bonus;}}
   if(this.shieldActive||!this.hazards(e).some(o=>Math.hypot(z.x-o.x,z.y-44-o.y)<o.r+23))return false;
   if(this.energy>=ADVENTURE_RULES.shieldCost){this.energy-=ADVENTURE_RULES.shieldCost;this.shieldHits++;this.shieldUntil=this.time+1.1;e.presentation.signal('shield');if(this.living)e.audio.play('adventure.shield');return false;}
   this.fail(e,'orbiter');return true;
