@@ -1,3 +1,4 @@
+import {samplePerformance,type PerformanceSequence} from './CharacterPerformance';
 import {directBehavior,rehearseBehavior,type BehaviorSequence} from './BehaviorDirector';
 import type {ThreatAwareness} from './ThreatAwareness';
 import {sampleMotion} from './MotionTracks';
@@ -100,9 +101,14 @@ export function blobPose(z:EntityState,remainingRatio:number,track:PresentationT
  const follow=bodyFollowThrough(airborne?progress:1,landAge===null||airborne?null:landing);
  const pressureEyes=!airborne&&worry?sampleMotion(mt.pressureEyes,urgency):0;
  const pressureMouth=!airborne&&worry?sampleMotion(mt.pressureMouth,urgency):0;
- const eye=clamp(face.eye+wrong*.1+pressureEyes*.12,.12,1.5),eyeLeft=eye*(frantic?1:blinkAt(t,k.blinkMs,0)),eyeRight=eye*(frantic?1:blinkAt(t,k.blinkMs,90));
- const mouthOpen=clamp(face.mouth+wrong*.18+flying*.08+pressureMouth*.24,0,1)*k.mouth;
- return {behavior:director?.sequence,behaviorMemory:director?.memory??0,base:clamp((follow.base+(director?.base??0)+(!airborne&&emotion==='curious'?Math.sin(phase-2.8)*2:0))*wave,-8,10),tailLean:clamp(follow.tailLean*wave,-5,5),tint:k.color,emotion,urgency,frantic,panic,worry,sway,top:clamp(top+(head*10+(director?.head??0))*wave,-24,25),cheek,shoulder,waist:clamp(waist+(middle*7+(director?.waist??0))*wave,-13,13),eyeOpen:(eyeLeft+eyeRight)/2,eyeLeft,eyeRight,gazeX,gazeY,mouthOpen,smile:face.smile,brow:face.brow,land,wrong,recover,launch};
+ const sequence:PerformanceSequence=director?.sequence??(airborne?'flight':preview?.event==='land'?'relief':preview?.event==='wrong'?'frustration':preview?.event==='recover'?'reformation':worry?'danger':'idle');
+ const impactAge=Math.min(age('wrong')??Infinity,track.eventAge('collapse')??Infinity);
+ const performancePhase=sequence==='impact'?clamp((Number.isFinite(impactAge)?impactAge:0)/450):sequence==='flight'?progress:sequence==='danger'?clamp((k.worryAt-ratio)/k.worryAt):director?.phase??(preview?.event?clamp(preview.timeMs/Math.max(1,c.timeline[preview.event].durationMs)):(t%4800)/4800);
+ const performance=samplePerformance(sequence,performancePhase,k.performance);
+ const gain=k.behavior?.enabled?1:0, strength=wave*gain,direction=airborne?Math.cos(baseAngle):1;
+ const eye=clamp(face.eye+performance.eyes*.18*strength+wrong*.1+pressureEyes*.12,.12,1.5),eyeLeft=eye*(frantic?1:blinkAt(t,k.blinkMs,0)),eyeRight=eye*(frantic?1:blinkAt(t,k.blinkMs,90));
+ const mouthOpen=clamp(face.mouth+performance.mouth*.16*strength+wrong*.18+flying*.08+pressureMouth*.24,0,1)*k.mouth;
+ return {performance,performancePhase,antennaFlex:performance.antenna*.38*strength,behavior:director?.sequence,behaviorMemory:director?.memory??0,base:clamp((follow.base+performance.base*7*gain+(director?.base??0)+(!airborne&&emotion==='curious'?Math.sin(phase-2.8)*2:0))*wave,-8,10),tailLean:clamp((follow.tailLean+performance.lean*5*direction*gain)*wave,-5,5),tint:k.color,emotion,urgency,frantic,panic,worry,sway:sway+performance.lean*10*direction*strength,top:clamp(top+(head*10+(director?.head??0)+performance.head*12*gain)*wave,-24,25),cheek,shoulder:clamp(shoulder+performance.shoulders*7*strength,-7,8),waist:clamp(waist+(middle*7+(director?.waist??0)+performance.waist*8*gain)*wave,-13,13),eyeOpen:(eyeLeft+eyeRight)/2,eyeLeft,eyeRight,gazeX,gazeY,mouthOpen,smile:face.smile+performance.mouth*2*strength,brow:face.brow-performance.brow*2.5*strength,land,wrong,recover,launch};
 }
 export type BlobPose=ReturnType<typeof blobPose>;
 /** Traveling deformation through base, waist, shoulders and head, rather than whole-object scaling. */
