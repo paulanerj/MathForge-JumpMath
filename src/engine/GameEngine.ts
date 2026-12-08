@@ -1120,8 +1120,8 @@ export class GameEngine {
     if (isCorrect) {
       telemetry.recordEvent('PLATFORM', 'correct_platform_landed', {
         rowIdx: this.targetPlatform.rowIdx,
-        correctInRow: this.correctInRow + 1,
-        score: this.state.score + 1,
+        correctInRow: this.correctInRow + (replay?0:1),
+        score: this.state.score + (replay?0:1),
       });
       this.travelPreview = null;
       this.state.zyx.currentRow = this.targetPlatform.rowIdx;
