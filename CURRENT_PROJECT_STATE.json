@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "program": "JM-COM-MASTER-01",
-  "date": "2026-12-07",
+  "date": "2026-12-08",
   "reference": {
     "repository": "paulanerj/MathForge-JumpMath",
     "commit": "b9d6c6a28f50d2f93d9cb7b300a7339abce35fca",
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-10 Character Intelligence & Living World Choreography R1",
-  "status": "Isolated candidate; exact remote build and regression status recorded separately. No production promotion.",
+  "candidate": "JM-AUTO-11A Whole-body Character Performance R1",
+  "status": "Isolated engineering candidate; exact-commit qualification pending; no production promotion.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_10.md",
+  "report": "docs/JM_AUTO_11A.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -43,5 +43,5 @@
     "livingCharacter": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern",
     "characterIntelligence": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern"
   },
-  "parentCandidate": "b9921477eafa7822220c87493b569dd1c4603b53"
+  "parentCandidate": "1a14cec161026c8a5ee43dcd5eef3848fdbce373"
 }
