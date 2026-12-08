@@ -90,7 +90,7 @@ export class GameEngine {
   prepareContinuation(nextId:string){if(!this.spatialContinuity||this.state.status!=='level_complete')return false;const ok=this.continuity.begin(this.state.schema.id,nextId,this.state.zyx,this.camera);if(ok){this.presentation.signal('awakening');if(this.adventure?.variant==='universe'&&CAMPAIGN_SECTORS.some(s=>s.levels.at(-1)?.id===this.state.schema.id))this.presentation.signal('sectorAwakening');}return ok;}
   readonly restoredWorlds=new Set<string>();
   adventure?:AdventureRuntime;
-  enableAdventure(variant:AdventureVariant='classic',profile?:EncounterProfile){if(this.adventure)return;if((variant==='branching'||variant==='universe'||variant==='terrain')&&(this.state.zyx.currentRow!==0||this.state.zyx.jumping||this.state.score!==0))throw Error('Branching requires a fresh level');this.adventure=new AdventureRuntime(variant,profile);if(this.adventure.branching){this.mathEngine.setRouteAware(true);this.mathEngine.setDivergentRoutes(variant==='universe');this.init();}}
+  enableAdventure(variant:AdventureVariant='classic',profile?:EncounterProfile){if(this.adventure)return;if((variant==='branching'||variant==='universe'||variant==='terrain'||variant==='gravity')&&(this.state.zyx.currentRow!==0||this.state.zyx.jumping||this.state.score!==0))throw Error('Branching requires a fresh level');this.adventure=new AdventureRuntime(variant,profile);if(this.adventure.branching){this.mathEngine.setRouteAware(true);this.mathEngine.setDivergentRoutes(variant==='universe');this.init();}}
 
   private visibilityPaused = false;
   private lastPerfReport = 0;
@@ -182,6 +182,7 @@ export class GameEngine {
     }
     this.state.timeLeft = this.config.gameplay.turnTimeLimit;
     this.initializePlasmaForNewLevel();
+    this.initializeGravityAnchor();
     this.captureSafePose();
     telemetry.recordEvent('LEVEL', 'level_initialized', {
       levelId: this.state.schema.id,
@@ -530,6 +531,7 @@ export class GameEngine {
     if (this.state.zyx.jumping || this.state.zyx.bouncing || this.state.zyx.falling || this.state.status !== 'playing') return;
     if (platform.rowIdx <= this.state.zyx.currentRow) return;
     if(this.adventure?.world&&(platform.rowIdx!==this.state.zyx.currentRow+1||platform.shattered||!this.platformManager.platforms.includes(platform)))return;
+    if(this.adventure?.gravity&&!this.adventure.gravityReachable(this,platform)){this.adventure.beginFall(this,Math.sign(platform.x-this.state.zyx.x)*35);return;}
     this.adventure?.onLaunch(platform,this);
     this.presentation.signal('launch');
     this.persona.onJump(this.state.timeLeft);
@@ -564,7 +566,7 @@ export class GameEngine {
   private revealCommittedNextStep(platform: Platform) {
     this.restoreTravelPreview();
     if (!platform.challengeId || !platform.optionId) return;
-    if (this.correctInRow + 1 >= this.WIN_CONDITION) return;
+    if ((this.adventure?.gravity?platform.rowIdx:this.correctInRow+1) >= this.WIN_CONDITION) return;
     const challenge = this.mathEngine.getChallenge(platform.challengeId);
     if (!challenge) return;
     const option = challenge.options.find((o) => o.id === platform.optionId);
@@ -655,6 +657,7 @@ export class GameEngine {
     this.audio.init();
     this.audio.play('ambience.bed');
     if(this.spatialContinuity&&this.continuity.landmarks.length){const p:Platform={id:'r0_bridge',rowIdx:0,x:this.worldOrigin.x,y:this.worldOrigin.y,width:this.config.platform.width,height:this.config.platform.height,val:z.val,isCorrect:true,displayText:''};this.platformManager.platforms.unshift(p);this.presentation.restoreAnchor(p);}
+    this.initializeGravityAnchor();
     this.captureSafePose();
     this.evaluateActionableRowFraming();
     this.reformT = 1;
@@ -718,13 +721,48 @@ export class GameEngine {
   }
 
   private captureSafePose() {
-    const committed = this.mathEngine.getCommittedState();
+    const committed = this.adventure?.gravity?this.state.zyx.val:this.mathEngine.getCommittedState();
     this.safePose = {
       x: this.state.zyx.x,
       y: this.state.zyx.y,
       row: this.state.zyx.currentRow,
       val: typeof committed === 'number' ? committed : this.state.zyx.val,
     };
+  }
+
+  /** A finite, real starting support for gravity mode, not a teleport destination. */
+  private initializeGravityAnchor(){
+    if(!this.adventure?.gravity)return;
+    let p=this.platformManager.platforms.find(p=>p.rowIdx===0);
+    if(!p){p={id:'r0_anchor',rowIdx:0,x:this.state.zyx.x,y:this.state.zyx.y,width:this.config.platform.width,height:this.config.platform.height,val:this.state.zyx.val,isCorrect:true,displayText:''};this.platformManager.platforms.unshift(p);}
+    this.adventure.attachGravity(this,p);
+  }
+
+  startGravityFall(){
+    const z=this.state.zyx;
+    this.restoreTravelPreview();this.challengeTrace.clearMotorCommit();
+    z.jumping=false;z.bouncing=false;z.falling=true;z.targetAngle=undefined;
+    this.targetPlatform=null;this.state.combo=0;this.state.flowState=false;
+    this.presentation.signal('collapse');this.audio.play('adventure.warning');
+  }
+
+  /** A catch is physical only. Restore local operand while preserving the earned frontier. */
+  catchGravitySupport(p:Platform){
+    const z=this.state.zyx;
+    z.x=p.x;z.y=p.y;z.currentRow=p.rowIdx;z.falling=false;z.jumping=false;z.bouncing=false;
+    z.sx=1;z.sy=1;z.rot=0;
+    const checkpoint=p.rowIdx===0?p.val:this.mathEngine.getChallengeForRow(p.rowIdx)?.sequenceStateAfter;
+    if(typeof checkpoint==='number')z.val=checkpoint;else if(p.nextZyxVal!==undefined)z.val=p.nextZyxVal;
+    this.state.timeLeft=this.config.gameplay.turnTimeLimit;this.presentation.signal('recover');
+    this.captureSafePose();
+  }
+
+  /** Same physical front/contact boundary, checked again after moving/falling support integration. */
+  checkGravityPlasma(){
+    const w=this.state.wave;
+    if(!this.adventure?.gravity||!w||w.hit||this.plasmaShield>0||this.state.status!=='playing')return false;
+    if(w.y>this.state.zyx.y+this.config.wave.proximityCollisionDist)return false;
+    w.hit=true;this.syncPursuitPresentation();this.triggerDeath('wave','wave');return true;
   }
 
   /** Plasma contact returns to the last committed landing. It does not open a new math session. */
@@ -740,6 +778,7 @@ export class GameEngine {
     z.y = carrier?.y??pose.y;
     z.currentRow = pose.row;
     z.val = pose.val;
+    if(carrier&&this.adventure?.gravity)this.adventure.attachGravity(this,carrier);
     z.jumping = false;
     z.bouncing = false;
     z.falling = false;
@@ -865,7 +904,7 @@ export class GameEngine {
       this.state.timeLeft -= effectiveDt;
       const zyx = this.state.zyx;
       this.adventure?.advance(this,dt);
-      if(this.state.status!=='playing')return;
+      if(this.state.status!=='playing'||this.checkGravityPlasma())return;
       if (this.state.combo >= this.config.flow.comboThreshold && this.state.timeLeft > this.config.flow.minTimeLeft) {
         this.state.flowState = true;
       } else if (this.state.timeLeft <= this.config.flow.minTimeLeft) {
@@ -939,7 +978,7 @@ export class GameEngine {
           zyx.t = 1;
           zyx.x = zyx.target.x;
           zyx.y = zyx.target.y;
-          if(this.adventure?.contact(this))return;
+          if(this.checkGravityPlasma()||this.adventure?.contact(this))return;
           zyx.jumping = false;
           this.handleLanding();
           logicalY = zyx.y;
@@ -949,7 +988,7 @@ export class GameEngine {
           zyx.x = zyx.start.x + (zyx.target.x - zyx.start.x) * zyx.t;
           logicalY = zyx.start.y + (zyx.target.y - zyx.start.y) * zyx.t;
           zyx.y = logicalY - Math.sin(arcT * Math.PI) * flight.apex;
-          if(this.adventure?.contact(this))return;
+          if(this.checkGravityPlasma()||this.adventure?.contact(this))return;
         }
       } else if (zyx.bouncing) {
         const g = zyx as any;
@@ -991,7 +1030,7 @@ export class GameEngine {
         // A single bounded camera update per simulation tick; anticipate the landing row.
         const z=this.state.zyx,shape=realmForLevel(this.state.schema.theme).platform,viewport=logicalSize(this.canvas);
         const aim=(p:{x:number;y:number;currentRow:number})=>frameAction({x:p.x,y:p.y-this.config.camera.targetOffsetY},viewport,this.platformManager.platforms,shape,p);
-        const current=aim({x:z.x,y:logicalY,currentRow:z.currentRow});
+        const current=z.falling&&this.adventure.gravity?{x:z.x,y:z.y-this.config.camera.targetOffsetY}:aim({x:z.x,y:logicalY,currentRow:z.currentRow});
         const dest=z.jumping&&this.targetPlatform?aim({x:z.target.x,y:z.target.y,currentRow:this.targetPlatform.rowIdx}):current;
         const u=z.jumping?Math.min(1,Math.max(0,z.t)):0,w=u*u*(3-2*u);
         this.camera.pan(dt,current.x+(dest.x-current.x)*w,current.y+(dest.y-current.y)*w);
@@ -1053,6 +1092,7 @@ export class GameEngine {
     if (!this.targetPlatform) return;
     let isCorrect = this.targetPlatform.isCorrect;
     let regenerate=false;
+    const replay=!!this.adventure?.gravity&&this.targetPlatform.rowIdx<=this.mathEngine.getCommittedRow();
     const nextZyxVal = this.targetPlatform.nextZyxVal;
     const pending = this.challengeTrace.pending;
     const hintActive = pending?.hintActive ?? this.hintActive();
@@ -1060,7 +1100,7 @@ export class GameEngine {
     const gapAtTap = pending?.waveGap ?? this.waveGap();
     const timeLeftAtTap = pending?.timeLeft ?? this.state.timeLeft;
     if (this.targetPlatform.challengeId && this.targetPlatform.optionId) {
-      const result = this.mathEngine.resolveAnswer(this.targetPlatform.challengeId, this.targetPlatform.optionId);
+      const result = replay?this.mathEngine.evaluateEarnedAnswer(this.targetPlatform.challengeId,this.targetPlatform.optionId):this.mathEngine.resolveAnswer(this.targetPlatform.challengeId, this.targetPlatform.optionId);
       isCorrect = result.correct;
       const resolved=this.mathEngine.getChallenge(this.targetPlatform.challengeId);
       regenerate=this.adventure?.variant==='universe'&&result.correct&&!!resolved&&resolved.sequenceStateAfter!==this.mathEngine.getCommittedState();
@@ -1086,10 +1126,8 @@ export class GameEngine {
       this.travelPreview = null;
       this.state.zyx.currentRow = this.targetPlatform.rowIdx;
       this.presentation.commit(this.targetPlatform);
-      this.adventure?.onLand(this.targetPlatform,this);
-      this.state.score++;
-      this.state.combo++;
-      this.correctInRow++;
+      this.adventure?.onLand(this.targetPlatform,this,!replay);
+      if(!replay){this.state.score++;this.state.combo++;this.correctInRow++;}
       const isPerfect = this.state.timeLeft > this.config.flow.minTimeLeft;
       const timeLeftRatio = this.state.timeLeft / this.config.gameplay.turnTimeLimit;
       this.persona.onLand(true, isPerfect, this.state.combo);
@@ -1120,7 +1158,7 @@ export class GameEngine {
         return;
       }
       this.state.timeLeft = this.config.gameplay.turnTimeLimit;
-      const committed = this.mathEngine.getCommittedState();
+      const committed = replay?this.mathEngine.getChallengeForRow(this.targetPlatform.rowIdx)?.sequenceStateAfter:this.mathEngine.getCommittedState();
       if (typeof committed === 'number') this.state.zyx.val = committed;
       else if (nextZyxVal !== undefined) this.state.zyx.val = nextZyxVal;
       const nextRowIdx = this.platformManager.rowCursor;
