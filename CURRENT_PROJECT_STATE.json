@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-12 The Living Terrain R1",
-  "status": "Isolated terrain-first preview; qualification pending, no production promotion.",
+  "candidate": "JM-AUTO-13 The Gravity Adventure R1",
+  "status": "Isolated gravity adventure; build qualification pending; AUTO-12 owner-accepted checkpoint retained.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_12.md",
+  "report": "docs/JM_AUTO_13.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -42,7 +42,8 @@
     "livingUniverse": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=archive",
     "livingCharacter": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern",
     "characterIntelligence": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern",
-    "livingTerrain": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=7&connected=2&scene=lantern"
+    "livingTerrain": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=7&connected=2&scene=lantern",
+    "gravityAdventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=8&connected=2&scene=lantern"
   },
-  "parentCandidate": "9d8b902c5d6808ce3c8d455bc733155ca30b6abf"
+  "parentCandidate": "8eea883d9ef54f53f7b74ae50eefaef984f90464"
 }
