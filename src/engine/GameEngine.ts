@@ -1131,7 +1131,7 @@ export class GameEngine {
       const isPerfect = this.state.timeLeft > this.config.flow.minTimeLeft;
       const timeLeftRatio = this.state.timeLeft / this.config.gameplay.turnTimeLimit;
       this.persona.onLand(true, isPerfect, this.state.combo);
-      this.audio.notifyCorrect({ timeLeftRatio });
+      if(!replay)this.audio.notifyCorrect({ timeLeftRatio });
       this.audio.play(isPerfect || timeLeftRatio > 0.55 ? 'math.resolve.fluent' : 'math.resolve', {
         fluent: isPerfect,
         momentum: this.audio.getMomentum(),
