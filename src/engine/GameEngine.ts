@@ -1,3 +1,4 @@
+import {awardLanding,emitLandingImpact} from './LandingEffects';
 import {advanceHostClock} from './HostClock';
 import {resolveLandingMath,landingOperand} from './LandingTransaction';
 import {jumpArcPhase,linearFlight,bounceArc} from './PhysicalMotion';
@@ -1079,7 +1080,7 @@ export class GameEngine {
       this.state.zyx.currentRow = this.targetPlatform.rowIdx;
       if(replay)this.presentation.signal('land');else this.presentation.commit(this.targetPlatform);
       this.adventure?.onLand(this.targetPlatform,this,!replay);
-      if(!replay){this.state.score++;this.state.combo++;this.correctInRow++;}
+      this.correctInRow=awardLanding(this.state,this.correctInRow,replay);
       const isPerfect = this.state.timeLeft > this.config.flow.minTimeLeft;
       const timeLeftRatio = this.state.timeLeft / this.config.gameplay.turnTimeLimit;
       this.persona.onLand(true, isPerfect, this.state.combo);
@@ -1088,18 +1089,7 @@ export class GameEngine {
         fluent: isPerfect,
         momentum: this.audio.getMomentum(),
       });
-      this.targetPlatform.impactTimer = this.config.platform.impactDuration;
-      for (let i = 0; i < this.config.platform.impactParticleCount; i++) {
-        this.particles.push({
-          x: this.targetPlatform.x + (this.random() - 0.5) * 80,
-          y: this.targetPlatform.y - 10,
-          vx: (this.random() - 0.5) * 200,
-          vy: this.random() * -150 - 50,
-          life: 0.5,
-          color: '#00ffff',
-          sz: this.random() * 4 + 2,
-        });
-      }
+      emitLandingImpact(this.targetPlatform,this.config.platform,this.particles,this.random);
       if (this.correctInRow >= this.WIN_CONDITION) {
         telemetry.recordEvent('LEVEL', 'level_completed', {
           levelId: this.state.schema.id,
