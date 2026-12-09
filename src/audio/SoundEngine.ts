@@ -35,6 +35,26 @@ export class SoundEngine {
   private pressureTimer = 0;
 
   private muted = false;
+  // Each finite synthesis voice owns its complete disposable signal chain.
+  private readonly voices=new Map<OscillatorNode,AudioNode[]>();
+  private hostSuspended=false;
+  private suspensionPending=false;
+  private lifecycleEpoch=0;
+  resourceCounts(){return {voices:this.voices.size,bedOscillators:this.droneNodes.length+(this.droneLfo?1:0),bedNodes:this.bedNodes.length,buses:Object.keys(this.buses).length,hasContext:!!this.ctx};}
+  private ownVoice(osc:OscillatorNode,...nodes:AudioNode[]){
+    this.voices.set(osc,nodes);
+    osc.onended=()=>this.releaseVoice(osc);
+  }
+  private releaseVoice(osc:OscillatorNode,stop=false){
+    const nodes=this.voices.get(osc);if(!nodes)return;
+    this.voices.delete(osc);osc.onended=null;
+    if(stop){try{osc.stop();}catch{}}
+    for(const node of [osc,...nodes]){try{node.disconnect();}catch{}}
+  }
+  private resumeContext(){
+    const ctx=this.ctx;if(!ctx||this.hostSuspended||ctx.state==='closed')return;
+    if(ctx.state!=='running'||this.suspensionPending){void ctx.resume().catch(()=>{});}
+  }
   private musicMix={adaptive:false,pressure:1,fluency:1,achievement:1};
   setMusicMix(mix:typeof this.musicMix){this.musicMix={adaptive:mix.adaptive===true,pressure:Math.max(0,Math.min(1.5,mix.pressure)),fluency:Math.max(0,Math.min(1.5,mix.fluency)),achievement:Math.max(0,Math.min(1.5,mix.achievement))};}
 
@@ -43,7 +63,7 @@ export class SoundEngine {
   init(): void {
     try {
       if (this.ctx) {
-        if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+        this.resumeContext();
         return;
       }
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -52,6 +72,7 @@ export class SoundEngine {
       this.buildGraph();
       this.startBed();
     } catch (e) {
+      this.dispose();
       console.warn('[SoundEngine] init failed', e);
     }
   }
@@ -88,8 +109,8 @@ export class SoundEngine {
   // ── Public semantic API ──────────────────────────────────────────────────
 
   play(eventId: SoundEventId, context: PlayContext = {}): void {
-    if (!this.ctx || this.muted) return;
-    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+    if (!this.ctx || this.muted || this.hostSuspended || this.ctx.state==='closed') return;
+    this.resumeContext();
 
     const def = SOUND_MANIFEST[eventId];
     if (!def) return;
@@ -205,12 +226,24 @@ export class SoundEngine {
   }
 
   /** Suspend on backgrounding; resumption is best-effort (iOS may require a gesture). */
-  suspend(): void { if(this.ctx?.state==='running' && typeof this.ctx.suspend==='function') void this.ctx.suspend().catch(()=>{}); }
-  resume(): void { if(this.ctx?.state==='suspended') void this.ctx.resume().catch(()=>{}); }
+  suspend(): void {
+    this.hostSuspended=true;
+    const ctx=this.ctx,epoch=++this.lifecycleEpoch;
+    if(!ctx||ctx.state==='closed'||typeof ctx.suspend!=='function')return;
+    this.suspensionPending=true;
+    void ctx.suspend().catch(()=>{}).then(()=>{
+      if(this.ctx!==ctx||this.lifecycleEpoch!==epoch)return;
+      this.suspensionPending=false;
+      if(!this.hostSuspended)this.resumeContext();
+    });
+  }
+  resume(): void { this.hostSuspended=false;this.resumeContext(); }
 
   /** Permanent teardown of this audio graph; init may construct a new graph later. */
   dispose(): void {
     this.stopAll();
+    for(const osc of [...this.voices.keys()])this.releaseVoice(osc,true);
+    this.hostSuspended=false;this.suspensionPending=false;this.lifecycleEpoch++;
     const ctx=this.ctx;
     this.ctx=null;
     for(const bus of Object.values(this.buses)) { try { bus?.disconnect(); } catch {} }
@@ -238,8 +271,8 @@ export class SoundEngine {
       lfoG.gain.value = 0.35;
       lfo.connect(lfoG);
       lfoG.connect(g.gain);
-      lfo.start(t);
       this.droneLfo = lfo;
+      lfo.start(t);
 
       // Warm low pair — language-locked register
       const freqs = [SOUND_LANGUAGE.pitchHz.D3 / 2, SOUND_LANGUAGE.pitchHz.A3 / 4];
@@ -252,13 +285,13 @@ export class SoundEngine {
         og.gain.value = i === 0 ? 0.55 : 0.35;
         osc.connect(og);
         og.connect(g);
-        osc.start(t);
         this.droneNodes.push(osc);
+        osc.start(t);
       });
 
       this.bedStarted = true;
     } catch {
-      /* ignore */
+      this.stopBed();
     }
   }
 
@@ -267,19 +300,19 @@ export class SoundEngine {
       this.droneNodes.forEach((o) => {
         try {
           o.stop();
-          o.disconnect();
         } catch {
           /* */
         }
       });
+      for(const o of this.droneNodes){try{o.disconnect();}catch{}}
       this.droneNodes = [];
       if (this.droneLfo) {
         try {
           this.droneLfo.stop();
-          this.droneLfo.disconnect();
         } catch {
           /* */
         }
+        try{this.droneLfo.disconnect();}catch{}
         this.droneLfo = null;
       }
       for(const node of this.bedNodes) { try { node.disconnect(); } catch {} }
@@ -319,6 +352,7 @@ export class SoundEngine {
     osc.frequency.exponentialRampToValueAtTime(f, t + 0.4);
     const g = this.envGain(0.12, 0.08, 0.55, this.bus('transition'), t);
     osc.connect(g);
+    this.ownVoice(osc,g);
     osc.start(t);
     osc.stop(t + 0.7);
   }
@@ -338,6 +372,7 @@ export class SoundEngine {
     lp.frequency.value = 900;
     osc.connect(lp);
     lp.connect(g);
+    this.ownVoice(osc,lp,g);
     osc.start(t);
     osc.stop(t + 0.18);
   }
@@ -356,6 +391,7 @@ export class SoundEngine {
     body.frequency.exponentialRampToValueAtTime(base * 0.12, t + 0.1);
     const bg = this.envGain(0.22 + richness * 0.08, 0.008, 0.12, this.bus('gameplay'), t);
     body.connect(bg);
+    this.ownVoice(body,bg);
     body.start(t);
     body.stop(t + 0.15);
 
@@ -373,6 +409,7 @@ export class SoundEngine {
       lp.frequency.value = 1400 + richness * 400;
       osc.connect(lp);
       lp.connect(g);
+      this.ownVoice(osc,lp,g);
       osc.start(t + i * 0.03);
       osc.stop(t + 0.55 + richness * 0.2);
     }
@@ -394,6 +431,7 @@ export class SoundEngine {
     lp.frequency.value = 480;
     osc.connect(lp);
     lp.connect(g);
+    this.ownVoice(osc,lp,g);
     osc.start(t);
     osc.stop(t + 0.28);
   }
@@ -414,6 +452,7 @@ export class SoundEngine {
       osc.frequency.value = vary(hz, 8);
       const g = this.envGain((0.08 + momentum * 0.04)*this.musicMix.achievement, 0.04, 0.45, this.bus('transition'), t + i * 0.09);
       osc.connect(g);
+      this.ownVoice(osc,g);
       osc.start(t + i * 0.09);
       osc.stop(t + i * 0.09 + 0.55);
     });
@@ -436,6 +475,7 @@ export class SoundEngine {
     lp.frequency.value = quiet ? 400 : 600;
     osc.connect(lp);
     lp.connect(g);
+    this.ownVoice(osc,lp,g);
     osc.start(t);
     osc.stop(t + dur);
   }
@@ -450,6 +490,7 @@ export class SoundEngine {
     osc.frequency.exponentialRampToValueAtTime(40, t + 0.18);
     const g = this.envGain((0.08 + momentum * 0.06)*this.musicMix.fluency, 0.01, 0.18, this.bus('musical'), t);
     osc.connect(g);
+    this.ownVoice(osc,g);
     osc.start(t);
     osc.stop(t + 0.22);
   }
@@ -467,6 +508,7 @@ export class SoundEngine {
     lp.frequency.value = SOUND_LANGUAGE.register.pressureMaxHz;
     osc.connect(lp);
     lp.connect(g);
+    this.ownVoice(osc,lp,g);
     osc.start(t);
     osc.stop(t + 0.08);
   }
