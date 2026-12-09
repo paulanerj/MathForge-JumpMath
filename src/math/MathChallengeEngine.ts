@@ -1,3 +1,4 @@
+import {ownMathRecord} from './OwnedMathRecord';
 import {branchChallenge,validateRouteOption} from './RouteChallenge';
 import { LevelSchema } from '../types';
 import { ChallengeLifecycleStatus, MathChallenge, MathChallengeResult, MathModeDefinition, MathRng } from './mathTypes';
@@ -228,6 +229,7 @@ export class MathChallengeEngine {
       this.sessionExhausted = true;
     }
 
+    challenge=ownMathRecord(challenge);
     this.lookaheadSequenceState = challenge.sequenceStateAfter;
     this.activeChallenges.set(challenge.id, challenge);
     this.challengesByRow.set(rowIdx, challenge);
@@ -254,7 +256,7 @@ export class MathChallengeEngine {
     if (this.resolvedChallenges.has(challengeId)) {
       const cached = this.cachedResults.get(challengeId);
       if (cached) {
-        return { ...cached, alreadyResolved: true };
+        return { ...structuredClone(cached), alreadyResolved: true };
       }
       return {
         challengeId,
@@ -290,7 +292,7 @@ export class MathChallengeEngine {
     this.committedSequenceState = this.nextStateForOption(challenge,selectedOptionId);
     this.committedRow = challengeRow ?? expectedRow;
     this.resolvedChallenges.add(challengeId);
-    this.cachedResults.set(challengeId, result);
+    this.cachedResults.set(challengeId, ownMathRecord(result));
 
     return result;
   }
@@ -337,6 +339,12 @@ export class MathChallengeEngine {
     };
   }
 
+  /** Diagnostics only: active and historical commit indexes have different
+   * lifetimes. Committed tombstones/results survive ordinary pruning until
+   * reset. Gravity routes retain their active earned challenges for regrade. */
+  retentionCounts(){
+    return {active:this.activeChallenges.size,rows:this.challengesByRow.size,rowIndex:this.challengeRowMap.size,resolved:this.resolvedChallenges.size,cached:this.cachedResults.size,committedRow:this.committedRow};
+  }
   pruneChallengesBeforeRow(minRow: number): void {
     for (const [rowIdx, challenge] of this.challengesByRow.entries()) {
       if (rowIdx < minRow) {
