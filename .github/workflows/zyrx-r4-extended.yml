@@ -1,0 +1,80 @@
+name: ZYRX R4 extended qualification
+on:
+  push:
+    branches: ['qualification/zyrx-r4-visual-audio-endurance']
+    paths: ['.github/workflows/zyrx-r4-extended.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extended:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        assignment: [visual, audio, endurance]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - run: npm run build
+      - uses: actions/checkout@v4
+        if: matrix.assignment == 'visual'
+        with:
+          ref: '0c765826887977e7dab9f508371287bebe2c7faa'
+          path: r3-baseline
+      - if: matrix.assignment == 'visual'
+        working-directory: r3-baseline
+        run: bun install --frozen-lockfile && npm run build
+      - name: Install isolated browsers
+        run: |
+          npm install --prefix "$RUNNER_TEMP/zyrx-browser" --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/zyrx-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Paired visual reference candidates
+        if: matrix.assignment == 'visual'
+        run: |
+          node_modules/.bin/vite preview --host 127.0.0.1 --port 3000 --strictPort > /tmp/r4-preview.log 2>&1 &
+          a=$!
+          (cd r3-baseline && node_modules/.bin/vite preview --host 127.0.0.1 --port 3002 --strictPort) > /tmp/r3-preview.log 2>&1 &
+          b=$!
+          trap 'kill "$a" "$b" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null && curl -fsS http://127.0.0.1:3002/ > /dev/null; then break; fi
+            sleep 1
+          done
+          ZYRX_PLAYWRIGHT_MODULE="$RUNNER_TEMP/zyrx-browser/node_modules/playwright/index.mjs" node scripts/zyrx-visual-compare.mjs
+      - name: Extended native audio
+        if: matrix.assignment == 'audio'
+        run: |
+          mkdir -p artifacts
+          node_modules/.bin/vite --host 127.0.0.1 --port 3001 --strictPort > /tmp/zyrx-audio.log 2>&1 &
+          a=$!
+          trap 'kill "$a" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:3001/ > /dev/null; then break; fi
+            sleep 1
+          done
+          ZYRX_PLAYWRIGHT_MODULE="$RUNNER_TEMP/zyrx-browser/node_modules/playwright/index.mjs" ZYRX_AUDIO_CYCLES=25 node scripts/zyrx-native-audio.mjs | tee artifacts/audio.txt
+      - name: 500 native session rebuilds per browser
+        if: matrix.assignment == 'endurance'
+        run: |
+          node_modules/.bin/vite preview --host 127.0.0.1 --port 3000 --strictPort > /tmp/zyrx-preview.log 2>&1 &
+          a=$!
+          trap 'kill "$a" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            sleep 1
+          done
+          ZYRX_PLAYWRIGHT_MODULE="$RUNNER_TEMP/zyrx-browser/node_modules/playwright/index.mjs" ZYRX_ENDURANCE_CYCLES=500 node scripts/zyrx-native-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zyrx-r4-${{ matrix.assignment }}
+          path: artifacts/
+          if-no-files-found: warn
