@@ -126,7 +126,9 @@ export class TransportSession {
    default:return 'Architecture restored. Both challenges completed.';
   }
  }
- snapshot(){return {stage:this.stage,support:this.support,position:{...this.position},fall:this.fall?{...this.fall}:null,time:this.time,score:this.score,value:this.value,falls:this.falls,riderOffset:this.riderOffset,labels:this.labels,attempts:this.attempts.map(a=>({...a})),flight:this.flight?{...this.flight,from:{...this.flight.from}}:null};}
+ /** Small, constant-size view model for React. Full evidence is exported only on demand. */
+ viewSnapshot(){return {stage:this.stage,support:this.support,position:{...this.position},fall:this.fall?{...this.fall}:null,time:this.time,score:this.score,value:this.value,falls:this.falls,riderOffset:this.riderOffset,labels:this.labels,attemptCount:this.attempts.length,flight:this.flight?{...this.flight,from:{...this.flight.from}}:null};}
+ snapshot(){const {attemptCount,...view}=this.viewSnapshot();return {...view,attempts:this.attempts.map(a=>({...a}))};}
 }
 
 /** Review-only direct entry: performs real first answer, return and boarding
