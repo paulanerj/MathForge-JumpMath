@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": [
+    "src/engine/FixedStepClock.ts",
+    "src/engine/CanvasSurface.ts",
+    "src/engine/PlatformShape.ts",
+    "src/engine/PlatformHitGeometry.ts",
+    "src/math/mathTypes.ts",
+    "src/math/MathRng.ts",
+    "src/math/RouteChallenge.ts",
+    "src/adventure/TerrainMotion.ts",
+    "src/adventure/GravityTerrain.ts",
+    "src/transport/TransportLevel.ts",
+    "src/transport/TransportFrameDriver.ts",
+    "src/visual/realms.ts",
+    "src/types.ts"
+  ]
+}
