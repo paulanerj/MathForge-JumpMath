@@ -66,5 +66,17 @@
     "deployment": "dpl_tdHsWASUrXuihM5RKxDDp5UUz8yz",
     "preview": "https://jumpmath-auto01-owner-preview-ghgm3q946-paulanerjs-projects.vercel.app/"
   },
-  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md"
+  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md",
+  "maintenanceR2": {
+    "status": "Automated-qualified preview; advisory remediation and native/physical device gates open",
+    "runtimeCommit": "d03bbc66c4f0e755c2c9f9442c151e696451e5cb",
+    "checkpoint": "sot/zyrx-maintenance-r2-automated-2026-12-09",
+    "developmentBranch": "feature/zyrx-maintenance-r2",
+    "workflowCommit": "0b6a1a55fd3fbadc1700a9f9e55626a12461e771",
+    "deployment": "dpl_C4gnzZR5XMW8bhFf9moA2Nk9KnsH",
+    "preview": "https://jumpmath-auto01-owner-preview-f7gt5c0sk-paulanerjs-projects.vercel.app/",
+    "evidence": "docs/ZYRX_MAINTENANCE_R2_EVIDENCE.md",
+    "nativeRun": 48316706448,
+    "distSha256": "a4abf23a6988de7db62ca13d69c05da4a25b8e2903d0915d36a179a3c0ea371c"
+  }
 }
