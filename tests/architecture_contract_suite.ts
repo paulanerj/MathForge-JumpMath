@@ -1548,16 +1548,18 @@ function contractACDiagonalCamera(): void {
 
 function contractADAmbientTransparency(): void {
   const renderer = sourceText.get(path.join(srcRoot, 'engine/Renderer.ts')) || '';
-  const start = renderer.indexOf('private drawAmbientTarget');
-  const end = renderer.indexOf('private drawOperationLabel');
+  const painter = sourceText.get(path.join(srcRoot, 'engine/ObjectivePainter.ts')) || '';
+  assert(renderer.includes('drawAmbientTarget(ctx,engine,width,height,t,this.skin)') && renderer.includes('drawOperationLabel(ctx,engine,width,height,t,this.skin,this.lastWorldProjection)'), 'objective painter is not called by the canonical renderer');
+  const start = painter.indexOf('export function drawAmbientTarget');
+  const end = painter.indexOf('export function drawOperationLabel');
   assert(start >= 0 && end > start, 'ambient objective renderer was not found');
-  const ambient = renderer.slice(start, end);
+  const ambient = painter.slice(start, end);
   assert(!ambient.includes('fillRect'), 'ambient objective draws a rectangle');
   assert(!ambient.includes('clearRect'), 'ambient objective clears a rectangle');
   assert(!ambient.includes('roundRect'), 'ambient objective traces a box');
   assert(!/strokeText\([^;\n]*,[^;\n]*,[^;\n]*,/.test(ambient), 'ambient stroke uses a maxWidth box');
   assert(!/fillText\([^;\n]*,[^;\n]*,[^;\n]*,/.test(ambient), 'ambient fill uses a maxWidth box');
-  const plaque = renderer.slice(end);
+  const plaque = painter.slice(end);
   assert(plaque.includes('fillStyle') && plaque.includes('stroke('), 'the operation plaque was removed');
   console.log('  [PASS] AD ambient objective has no rectangular background');
 }
