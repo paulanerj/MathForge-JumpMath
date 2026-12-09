@@ -132,5 +132,5 @@ export function preparePressureRide(s:TransportSession){
  const jump=(id:string)=>{if(!s.jump(id))throw Error('Direct review jump rejected '+id);advance(()=>!s.flight,180);};
  const correct=s.level.stations.find(st=>st.row===1&&s.math.getChallengeForRow(1)!.options[st.lane!].isCorrect)!;
  jump(correct.id);jump('entry');advance(()=>s.canJump('carrier'));jump('carrier');
- if(s.stage!=='ride')throw Error('Direct review not aboard');
+ if(s.snapshot().stage!=='ride')throw Error('Direct review not aboard');
 }
