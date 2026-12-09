@@ -359,6 +359,7 @@ export default function App({authoredScene}:{authoredScene?:ScenePackage}={}) {
       engineRef.current = new GameEngine(canvasRef.current, schema, createZyxConfig({wave:{plasmaEntranceDelaySeconds:wave.entranceDelaySeconds,plasmaVerticalSpeed:wave.verticalSpeed,baseSpeed:wave.verticalSpeed}}));
       installPresentation(engineRef.current,displayWorld,initialScene);
       if(initialAdventure)engineRef.current.enableAdventure(initialAdventure,initialEncounter);
+      if(initialReview.enabled&&new URLSearchParams(window.location.search).get('architecture')==='1')engineRef.current.renderer.setArchitecture({});
       engineRef.current.connectedJourney=initialConnected||campaignJourney;
       engineRef.current.spatialContinuity=spatialContinuity;
       if(campaignJourney&&!reviewMode)for(const id of progress.restoredLevels)engineRef.current.restoredWorlds.add(id);
