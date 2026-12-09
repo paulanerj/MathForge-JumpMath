@@ -28,7 +28,8 @@ export function stepFlight(zyx:EntityState,dt:number,config:JumpConfig,flightPro
           if(contact())return {logicalY,interrupted:true};
         }
       } else if (zyx.bouncing) {
-        const g = zyx as EntityState & {bounceHold:number;bounceT:number};
+        // Both fields are initialized by the wrong-landing transition before bouncing.
+        const g = zyx as EntityState & Required<Pick<EntityState,'bounceHold'|'bounceT'>>;
         if (g.bounceHold > 0) {
           g.bounceHold--;
           logicalY = zyx.start.y;
