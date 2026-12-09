@@ -2,7 +2,7 @@ import {MathChallengeEngine} from '../math/MathChallengeEngine';
 import {SeedableMathRng} from '../math/MathRng';
 import {LEVEL_DATABASE} from '../engine/LevelDatabase';
 import type {Vector2D} from '../types';
-import {TRANSPORT_LEVELS,TRANSPORT_RULES,carrierAt,reachable,smooth,validateLevel,pressureLevel,pressureGate,PRESSURE_RULES,type TransportId,type TransportProfile,type Station} from './TransportLevel';
+import {TRANSPORT_LEVELS,TRANSPORT_RULES,carrierAt,reachable,smooth,validateLevel,pressureLevel,pressureGate,remainingDecisionTime,PRESSURE_RULES,type TransportId,type TransportProfile,type Station} from './TransportLevel';
 
 export type TravelStage='first'|'return'|'board'|'ride'|'second'|'summit'|'complete'|'falling'|'recover'|'lost';
 interface Flight {from:Vector2D;to:string;source:string;elapsed:number;duration:number;returning:boolean}
@@ -11,6 +11,10 @@ export class TransportSession {
  readonly level;readonly math;readonly initialValue:number;
  readonly labels:Readonly<Record<string,string>>;
  readonly attempts:TravelAttempt[]=[];
+ /** Full attempt history is retained for the finite review session; presentation only
+  * needs the two committed choices, not repeated scans of the attempt history. */
+ private readonly earnedOptions=new Set<string>();
+ isEarnedOption(id:string){return this.earnedOptions.has(id);}
  time=0;stage:TravelStage='first';support='entry';position:Vector2D;
  flight:Flight|null=null;feedback='';feedbackUntil=0;landAt=-10;boardedAt=-1;departedAt=-1;
  riderOffset=0;fall:{vx:number;vy:number}|null=null;falls=0;
@@ -29,7 +33,7 @@ export class TransportSession {
  get value(){return Number(this.math.getCommittedState());}
  get carrier(){return carrierAt(this.level.carrier,this.time);}
  get gate(){return pressureGate(this.level.carrier,this.time);}
- get decisionRemaining(){return this.profile==='pressure'&&this.carrier.dock==='exit'?Math.max(0,this.gate.untilSweep-TRANSPORT_RULES.flight-TRANSPORT_RULES.bounce-PRESSURE_RULES.retryAllowance):0;}
+ get decisionRemaining(){return this.profile==='pressure'?remainingDecisionTime(this.level.carrier,this.time):0;}
  get objective(){const row=this.stage==='first'?1:this.stage==='second'||this.profile==='pressure'&&['ride','recover'].includes(this.stage)?2:0;return row?this.math.getChallengeForRow(row)?.prompt.equation??'':null;}
  station(id:string):Station{const p=this.level.stations.find(p=>p.id===id);if(!p)throw Error('Unknown station '+id);return p;}
  positionOf(id:string,at=this.time):Vector2D{if(id==='carrier'){const c=carrierAt(this.level.carrier,at);return {x:c.x,y:c.y};}return this.station(id).pos;}
@@ -67,6 +71,7 @@ export class TransportSession {
     this.feedback='Try another number';this.feedbackUntil=this.time+2;
     this.flight={from:{...this.position},to:f.source,source:f.to,elapsed:0,duration:TRANSPORT_RULES.bounce,returning:true};return;
    }
+   this.earnedOptions.add(option.id);
    this.feedback='Correct';this.feedbackUntil=this.time+1.3;
    this.support=f.to;this.stage=target.row===1?'return':'summit';if(target.row===2&&f.source==='carrier')this.departedAt=this.time;return;
   }
@@ -121,7 +126,7 @@ export class TransportSession {
    default:return 'Architecture restored. Both challenges completed.';
   }
  }
- snapshot(){return {stage:this.stage,support:this.support,position:{...this.position},time:this.time,score:this.score,value:this.value,falls:this.falls,riderOffset:this.riderOffset,labels:this.labels,attempts:this.attempts.map(a=>({...a})),flight:this.flight?{...this.flight}:null};}
+ snapshot(){return {stage:this.stage,support:this.support,position:{...this.position},fall:this.fall?{...this.fall}:null,time:this.time,score:this.score,value:this.value,falls:this.falls,riderOffset:this.riderOffset,labels:this.labels,attempts:this.attempts.map(a=>({...a})),flight:this.flight?{...this.flight,from:{...this.flight.from}}:null};}
 }
 
 /** Review-only direct entry: performs real first answer, return and boarding
