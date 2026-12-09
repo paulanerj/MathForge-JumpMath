@@ -15,3 +15,12 @@
 .gc-buttons button:first-child{background:#32675d;border-color:#619889}
 .gravity-course button:disabled{opacity:.45}
 @media(max-height:500px) and (orientation:landscape){.gravity-course{width:100%;display:grid;grid-template-columns:minmax(180px,30%) minmax(0,1fr);grid-template-rows:1fr auto}.gravity-course header{grid-area:1/1}.gravity-course footer{grid-area:2/1}.gc-stage{grid-area:1/2/3/3}.gc-buttons{flex-wrap:wrap}.gc-buttons button{flex-basis:42%}}
+
+.architecture-course .gc-selects{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:5px}
+.architecture-course .gc-heading strong{flex:1}
+.architecture-course .gc-instruction{min-height:28px}
+.gc-art-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:5px;background:#192e33;max-height:132px;overflow:auto;touch-action:pan-y}
+.gc-art-controls label{display:flex;align-items:center;gap:4px;font-size:11px}
+.gc-art-controls input{width:100%;min-width:0;accent-color:#9ac4b1}
+.gc-art-controls button{min-height:32px}
+@media(max-height:500px) and (orientation:landscape){.architecture-course .gc-selects{grid-template-columns:1fr}.architecture-course .gc-buttons button{min-height:36px}.architecture-course .gc-instruction{min-height:0}.architecture-course footer{max-height:210px;overflow:auto;touch-action:pan-y}}
