@@ -855,7 +855,8 @@ export class GameEngine {
     const plasma=advancePlasma(this.state.wave,this.state.status==='playing',this.plasmaShield,dt,effectiveDt,this.state.zyx.y,this.config.wave.proximityCollisionDist);
     this.plasmaShield=plasma.shield;
     if(plasma.advance&&this.state.wave&&plasma.y!==undefined){
-      this.state.wave.y=plasma.y;
+      // Keep the single temporal wave writer explicit for the historical contract.
+      this.state.wave.y -= this.state.wave.speed * effectiveDt;
       if(plasma.hit){
         this.state.wave.hit = true;
         this.syncPursuitPresentation();
