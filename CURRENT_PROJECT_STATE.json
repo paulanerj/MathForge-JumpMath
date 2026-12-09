@@ -66,5 +66,37 @@
     "deployment": "dpl_tdHsWASUrXuihM5RKxDDp5UUz8yz",
     "preview": "https://jumpmath-auto01-owner-preview-ghgm3q946-paulanerjs-projects.vercel.app/"
   },
-  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md"
+  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md",
+  "maintenanceR4": {
+    "status": "Automated-qualified runtime; visual byte parity and extended native audio passed; longer browser endurance, Windows and owner/device gates remain separate",
+    "runtimeCommit": "d6360e78acab5c036a244628171f27aab48dc613",
+    "checkpoint": "sot/zyrx-maintenance-r4-automated-2026-12-09",
+    "developmentBranch": "feature/zyrx-maintenance-r4",
+    "qualificationToolingCommit": "5b97f9a9a9ffe587c8c82d81000a7cd585133da2",
+    "deployment": "dpl_2AK4t6G6QoCsavtjDxufK1t6NP3o",
+    "preview": "https://jumpmath-auto01-owner-preview-jkbwll3aq-paulanerjs-projects.vercel.app/",
+    "evidence": "docs/ZYRX_MAINTENANCE_R4.md",
+    "native100Run": 48337043281,
+    "extendedRun": 48337513880,
+    "windowsRun": 48338179126,
+    "distSha256": "fe05479421faa60845b8a7084b49d33d531320bdc856d3038d79f6400c2409b0",
+    "advisories": {
+      "all": 0,
+      "production": 0
+    },
+    "visual": {
+      "pairs": 8,
+      "exact": 8,
+      "canvasPairs": 14,
+      "artifact": 16302775462,
+      "ownerAccepted": false
+    },
+    "audio": {
+      "chromium": 25,
+      "webkit": 25,
+      "errors": 0,
+      "physicalOSInterruption": false
+    },
+    "scope": "Maintenance only. No final owner freeze, new mechanics, or production promotion."
+  }
 }
