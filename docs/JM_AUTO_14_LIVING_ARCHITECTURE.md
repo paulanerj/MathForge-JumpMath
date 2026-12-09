@@ -1,0 +1,16 @@
+# JM-AUTO-14 — Living Architecture R1
+Parent: e4fab49ad750ed6ad13c774092d231dfb904f8b8 (AUTO-13 owner course documentation). Accepted AUTO-12 and original AUTO-13 unchanged. New presentation only, opt-in full game; owner course defaults to new visual treatment. No mathematics, platform motion, collision, score, audio transport or campaign save changes.
+
+Video review findings: generic illuminated capsules, detached visual hazard markers, limited body-language articulation, background numeral competition, stale earned-route line after falls, test course allows unintended climbing, weak environment/Plasma presence. Owner authorized visual-first cohesion.
+
+LA-01 audit recorded. LA-02 reusable validated architecture style, five live family renderers, three palettes. LA-03 monolithic beveled masonry. LA-04 horizontal integrated rail and carriage. LA-05 twin lift cradle guides and end-stop. LA-06 circular and crossing bearing tracks tied to authored trajectory. LA-07 fractured stone material study only (no physical collapse, no false breakaway claims). LA-08 tilt/retract/rotation mechanics deferred. LA-09 actual collision deferred; existing phase-triggered obstruction unchanged. LA-10 anticipation/bracing from physical gate deadline; real contact compression choreography remains open. LA-11 render-only falling stretch/lean and catch settling; no physics changes. LA-12 terrain catch coverage unchanged. LA-13 stable engraved labels and active-row hierarchy, separate occupied/earned markers, remove stale earned-position line and giant ambient numeral. LA-14 initial parallax architectural environment, earned illumination; true geographical level composition deferred. LA-15 compact owner course with optional diagnostics and isolated input, no campaign-wide commercial interface redesign. LA-16 initial layered Plasma material with bright line at actual physical front. LA-17 heat wash/physical pose initial, full contact interaction/destruction redesign deferred. LA-18 music unchanged. LA-19 four simultaneous material specimens with synchronized phase, warning, detail/depth; live one-engine switching original/jade/porcelain/obsidian plus replay, slow motion, art controls. No full four-engine synchronized gameplay or preset persistence yet. LA-20 renderer parity/finite-coordinate suite and all existing gates; actual-device visual acceptance and frame time pending.
+
+Art geometry is within existing selectable silhouette; rails, guides and obstructions are decorative non-pickable scene components, not new collision geometry. The visible gate responds to actual release schedule, not arbitrary timer. Fracture study is explicitly labelled and excluded from live platforms. No change to gravity, catch geometry, time pressure, or reward authority.
+
+Routes:
+- /?reviewMode=1&gravityCourse=1&test=push
+- /?reviewMode=1&architectureLab=1
+- /?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=8&connected=2&scene=lantern&architecture=1
+- Original course treatment: /?reviewMode=1&gravityCourse=1&architecture=0&test=push
+
+Initial visual art is procedural Canvas 2D, not actual 3D materials or photographic render. Device screenshots and subjective visual quality not yet independently verified. Preserve all prior baseline refs. Do not promote production.
