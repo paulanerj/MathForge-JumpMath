@@ -1,3 +1,4 @@
+import {describeRowFraming} from './RowFramingDiagnostics';
 import type {EncounterProfile} from '../adventure/EncounterProfile';
 import {WorldContinuity} from '../session/WorldContinuity';
 import {AdventureRuntime,type AdventureVariant} from '../adventure/AdventureRules';
@@ -26,7 +27,6 @@ import {
   testPlatformHit,
   resolvePlatformSelection,
   getPlatformVisualBounds,
-  VISUAL_PLATFORM_HW,
   PlatformVisualBounds,
 } from './PlatformHitGeometry';
 
@@ -289,45 +289,8 @@ export class GameEngine {
     isFramedCorrectly: boolean;
     clippingReason?: string;
   } {
-    const rawPv = this.state.schema.progressionVector;
-    const mag = Math.hypot(rawPv.x, rawPv.y) || 1;
-    const pv = { x: rawPv.x / mag, y: rawPv.y / mag };
-    const rowStepX = pv.x * this.platformManager.gapY;
-    const ox = -pv.y;
-    const gapX = this.platformManager.gapX;
-    const hw = VISUAL_PLATFORM_HW;
-
-    const currentRow = this.state.zyx.currentRow;
-    const nextRow = currentRow + 1;
-
-    // Current row screen bounds (if currentRow > 0)
-    let currentMinX = 250;
-    let currentMaxX = 250;
-    if (currentRow > 0) {
-      const baseX_A = currentRow * rowStepX;
-      const c1 = 250 - this.camera.x + (baseX_A - ox * gapX);
-      const c3 = 250 - this.camera.x + (baseX_A + ox * gapX);
-      currentMinX = Math.min(c1, c3) - hw;
-      currentMaxX = Math.max(c1, c3) + hw;
-    }
-
-    // Next row screen bounds
-    const baseX_B = nextRow * rowStepX;
-    const n1 = 250 - this.camera.x + (baseX_B - ox * gapX);
-    const n2 = 250 - this.camera.x + baseX_B;
-    const n3 = 250 - this.camera.x + (baseX_B + ox * gapX);
-    const nextMinX = Math.min(n1, n2, n3) - hw;
-    const nextMaxX = Math.max(n1, n2, n3) + hw;
-    const minCenter = Math.min(n1, n2, n3);
-    const maxCenter = Math.max(n1, n2, n3);
-
-    let isFramedCorrectly = true;
-    let clippingReason: string | undefined;
-
-    if (minCenter < 20 || maxCenter > 480) {
-      isFramedCorrectly = false;
-      clippingReason = `Next-row answer center outside readable viewport: minCenter=${minCenter.toFixed(1)}, maxCenter=${maxCenter.toFixed(1)}`;
-    }
+    const rawPv=this.state.schema.progressionVector;
+    const {currentRow,nextRow,currentMinX,currentMaxX,nextMinX,nextMaxX,isFramedCorrectly,clippingReason}=describeRowFraming(rawPv,this.platformManager.gapY,this.platformManager.gapX,this.state.zyx.currentRow,this.camera.x);
 
     telemetry.recordEvent('PLATFORM', 'actionable_row_evaluated', {
       levelId: this.state.schema.id,
