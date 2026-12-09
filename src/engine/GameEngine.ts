@@ -1,3 +1,6 @@
+import {resolveLandingMath,landingOperand} from './LandingTransaction';
+import {jumpArcPhase,linearFlight,bounceArc} from './PhysicalMotion';
+import {advancePlasma,plasmaContact,plasmaHeat} from './PlasmaSimulation';
 import {describeRowFraming} from './RowFramingDiagnostics';
 import type {EncounterProfile} from '../adventure/EncounterProfile';
 import {WorldContinuity} from '../session/WorldContinuity';
@@ -724,7 +727,7 @@ export class GameEngine {
   checkGravityPlasma(){
     const w=this.state.wave;
     if(!this.adventure?.gravity||!w||w.hit||this.plasmaShield>0||this.state.status!=='playing')return false;
-    if(w.y>this.state.zyx.y+this.config.wave.proximityCollisionDist)return false;
+    if(!plasmaContact(w.y,this.state.zyx.y,this.config.wave.proximityCollisionDist))return false;
     w.hit=true;this.syncPursuitPresentation();this.triggerDeath('wave','wave');return true;
   }
 
@@ -848,11 +851,11 @@ export class GameEngine {
     if (!stepOnly && this.state.chromaSplit > 0) this.state.chromaSplit = Math.max(0, this.state.chromaSplit - this.config.camera.chromaSplitDecay);
     if (!stepOnly && this.state.shake > 0) this.state.shake *= this.config.camera.shakeDecay;
 
-    if (this.plasmaShield > 0) {
-      this.plasmaShield = Math.max(0, this.plasmaShield - dt);
-    } else if (this.state.wave && !this.state.wave.hit && this.state.status === 'playing') {
-      this.state.wave.y -= this.state.wave.speed * effectiveDt;
-      if (this.state.wave.y <= this.state.zyx.y + this.config.wave.proximityCollisionDist) {
+    const plasma=advancePlasma(this.state.wave,this.state.status==='playing',this.plasmaShield,dt,effectiveDt,this.state.zyx.y,this.config.wave.proximityCollisionDist);
+    this.plasmaShield=plasma.shield;
+    if(plasma.advance&&this.state.wave&&plasma.y!==undefined){
+      this.state.wave.y=plasma.y;
+      if(plasma.hit){
         this.state.wave.hit = true;
         this.syncPursuitPresentation();
         this.triggerDeath('wave', 'wave');
@@ -891,12 +894,7 @@ export class GameEngine {
       const gap = this.waveGap();
       const contact = this.config.wave.proximityCollisionDist;
       const heatWindow = this.config.wave.baseSpeed * 0.6;
-      if (gap != null && this.plasmaShield <= 0) {
-        const remain = gap - contact;
-        this.heat = remain <= 0 ? 1 : remain >= heatWindow ? 0 : 1 - remain / heatWindow;
-      } else {
-        this.heat = 0;
-      }
+      this.heat=plasmaHeat(gap,this.plasmaShield,contact,heatWindow);
       if (this.heat > 0.35) {
         this.heatEmit -= dt;
         if (this.heatEmit <= 0) {
@@ -929,12 +927,7 @@ export class GameEngine {
       if (zyx.jumping) {
         const flight=this.adventure?.world?this.adventure.flightProfile(this,true):{speed:this.config.jump.jumpSpeed,apex:this.config.jump.apexHeight};
         zyx.t += dt * flight.speed;
-        let arcT: number;
-        const kf1 = this.config.jump.arcKeyframe1;
-        const kf2 = this.config.jump.arcKeyframe2;
-        if (zyx.t < kf1) arcT = (zyx.t / kf1) * 0.5;
-        else if (zyx.t < kf2) arcT = 0.5;
-        else arcT = 0.5 + ((zyx.t - kf2) / (1.0 - kf2)) * 0.5;
+        const arcT=jumpArcPhase(zyx.t,this.config.jump.arcKeyframe1,this.config.jump.arcKeyframe2);
         zyx.sy = 1 + Math.sin(arcT * Math.PI) * this.config.jump.squashY;
         zyx.sx = 1 - Math.sin(arcT * Math.PI) * this.config.jump.stretchX;
         if (zyx.t >= 1) {
@@ -948,8 +941,8 @@ export class GameEngine {
           zyx.sx = 1;
           zyx.sy = 1;
         } else {
-          zyx.x = zyx.start.x + (zyx.target.x - zyx.start.x) * zyx.t;
-          logicalY = zyx.start.y + (zyx.target.y - zyx.start.y) * zyx.t;
+          const path=linearFlight(zyx.start,zyx.target,zyx.t);
+          zyx.x=path.x;logicalY=path.y;
           zyx.y = logicalY - Math.sin(arcT * Math.PI) * flight.apex;
           if(this.checkGravityPlasma()||this.adventure?.contact(this))return;
         }
@@ -972,9 +965,8 @@ export class GameEngine {
             logicalY = zyx.y;
           } else {
             const t = g.bounceT;
-            const ax = Math.sin(t * Math.PI);
-            zyx.x = zyx.start.x + (zyx.target.x - zyx.start.x) * t;
-            logicalY = zyx.start.y + (zyx.target.y - zyx.start.y) * t;
+            const ax=bounceArc(t),path=linearFlight(zyx.start,zyx.target,t);
+            zyx.x=path.x;logicalY=path.y;
             zyx.y = logicalY - ax * this.config.jump.bounceApexHeight;
             zyx.rot = Math.sin(t * Math.PI * 2) * this.config.jump.bounceRotAmplitude;
             zyx.sy = 1 + ax * this.config.jump.bounceSquashY;
@@ -1053,20 +1045,15 @@ export class GameEngine {
 
   handleLanding() {
     if (!this.targetPlatform) return;
-    let isCorrect = this.targetPlatform.isCorrect;
-    let regenerate=false;
-    const replay=!!this.adventure?.gravity&&this.targetPlatform.rowIdx<=this.mathEngine.getCommittedRow();
+    const target=this.targetPlatform;
     const nextZyxVal = this.targetPlatform.nextZyxVal;
     const pending = this.challengeTrace.pending;
     const hintActive = pending?.hintActive ?? this.hintActive();
     const tapAtMs = pending?.tapAtMs ?? null;
     const gapAtTap = pending?.waveGap ?? this.waveGap();
     const timeLeftAtTap = pending?.timeLeft ?? this.state.timeLeft;
-    if (this.targetPlatform.challengeId && this.targetPlatform.optionId) {
-      const result = replay?this.mathEngine.evaluateEarnedAnswer(this.targetPlatform.challengeId,this.targetPlatform.optionId):this.mathEngine.resolveAnswer(this.targetPlatform.challengeId, this.targetPlatform.optionId);
-      isCorrect = result.correct;
-      const resolved=this.mathEngine.getChallenge(this.targetPlatform.challengeId);
-      regenerate=this.adventure?.variant==='universe'&&result.correct&&!!resolved&&resolved.sequenceStateAfter!==this.mathEngine.getCommittedState();
+    const {correct:isCorrect,replay,regenerate,result}=resolveLandingMath(this.mathEngine,target,!!this.adventure?.gravity,this.adventure?.variant==='universe');
+    if (result && this.targetPlatform.challengeId && this.targetPlatform.optionId) {
       this.challengeTrace.noteAttempt({
         challengeId: this.targetPlatform.challengeId,
         rowIdx: this.targetPlatform.rowIdx,
@@ -1121,7 +1108,7 @@ export class GameEngine {
         return;
       }
       this.state.timeLeft = this.config.gameplay.turnTimeLimit;
-      const committed = replay?this.mathEngine.getChallengeForRow(this.targetPlatform.rowIdx)?.sequenceStateAfter:this.mathEngine.getCommittedState();
+      const committed = landingOperand(this.mathEngine,this.targetPlatform,replay);
       if (typeof committed === 'number') this.state.zyx.val = committed;
       else if (nextZyxVal !== undefined) this.state.zyx.val = nextZyxVal;
       const nextRowIdx = this.platformManager.rowCursor;
