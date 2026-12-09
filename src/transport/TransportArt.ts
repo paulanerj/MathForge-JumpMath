@@ -1,11 +1,11 @@
-import type {Vector2D,Platform} from '../types';
+import type {Platform} from '../types';
 import {drawArchitectureBody,ARCHITECTURE_DEFAULT,validateArchitectureStyle,type ArchitecturePalette} from '../visual/LivingArchitecture';
 import {paintArchitectureEnvironment} from '../visual/ArchitectureEnvironment';
-import {clientToCanvasCoords,testPlatformHit} from '../engine/PlatformHitGeometry';
-import {TRANSPORT_RULES,PRESSURE_RULES} from './TransportLevel';
+import {clientToCanvasCoords,testPlatformHit,resolvePlatformSelection} from '../engine/PlatformHitGeometry';
+import {TRANSPORT_RULES,PRESSURE_RULES,TRANSPORT_VIEWPORT,decisionWindow} from './TransportLevel';
 import type {TransportSession} from './TransportSession';
 
-const W=500,H=800;
+const {width:W,height:H}=TRANSPORT_VIEWPORT;
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const poly=(ctx:CanvasRenderingContext2D,points:number[][],color:string)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
 function beam(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number){
@@ -36,18 +36,19 @@ export class TransportCamera{
 }
 function visualPlatform(s:TransportSession,id:string):Platform{
  const p=s.positionOf(id),station=s.station(id),label=s.labels[id]||({entry:'DOCK',carrier:s.level.id==='tower'?'LIFT':'FERRY',exit:s.profile==='pressure'?'RETRY':'DOCK',summit:'EXIT'} as Record<string,string>)[id]||'';
- return {id,rowIdx:station.row??0,x:p.x,y:p.y,width:120,height:50,val:0,isCorrect:false,displayText:label};
+ return {id,rowIdx:station.row??0,x:p.x,y:p.y,width:TRANSPORT_RULES.width,height:TRANSPORT_RULES.height,val:0,isCorrect:false,displayText:label};
 }
 /** The camera used for picking is exactly the last rendered projection. Only
  * authoritative active targets are selectable. Decorative guideways are not. */
 export function pickTransport(canvas:HTMLCanvasElement,s:TransportSession,projection:TransportProjection,clientX:number,clientY:number){
  const {lx,ly,inBounds}=clientToCanvasCoords(canvas,clientX,clientY);if(!inBounds)return null;
  const x=(lx-W/2)/projection.scale+projection.x,y=(ly-H/2)/projection.scale+projection.y;
- return s.desired().filter(id=>s.canJump(id)).map(id=>({id,hit:testPlatformHit(x,y,visualPlatform(s,id),'bar',8)})).filter(p=>p.hit.isInsideTolerance).sort((a,b)=>a.hit.distToCenter-b.hit.distToCenter)[0]?.id??null;
+ const candidates=s.desired().filter(id=>s.canJump(id)).map(id=>{const platform=visualPlatform(s,id);return {platform,hit:testPlatformHit(x,y,platform,'bar',8)};});
+ return resolvePlatformSelection(candidates)?.platform.id??null;
 }
 function drawCharacter(ctx:CanvasRenderingContext2D,s:TransportSession){
  const p=s.position,f=s.flight,t=s.time,land=Math.max(0,1-(t-s.landAt)/.3),flight=f?Math.sin(Math.PI*Math.min(1,f.elapsed/f.duration)):0;
- const fall=s.fall?Math.min(1,s.fall.vy/600):0,brace=Math.min(1,s.riderOffset/44);
+ const fall=s.fall?Math.min(1,s.fall.vy/600):0,brace=Math.min(1,s.riderOffset/PRESSURE_RULES.edgeLimit);
  ctx.save();ctx.translate(p.x,p.y-22);ctx.rotate(fall*.17+brace*.12);ctx.scale(1+.15*land-.1*flight-.2*fall+.15*brace,1-.15*land+.16*flight+.33*fall-.12*brace);
  const fill=ctx.createLinearGradient(0,-100,0,0);fill.addColorStop(0,'#c2f7dc');fill.addColorStop(.45,'#6bceb4');fill.addColorStop(1,'#287b75');
  ctx.fillStyle=fill;ctx.strokeStyle='#d5f5e0';ctx.lineWidth=1.8;
@@ -94,7 +95,7 @@ export function renderTransport(ctx:CanvasRenderingContext2D,s:TransportSession,
   }else{
    for(const side of [-1,1]){ctx.fillStyle='#9e8b67';ctx.beginPath();ctx.arc(p.x+side*40,p.y+21,9,0,Math.PI*2);ctx.fill();}
   }
-  drawArchitectureBody(ctx,p,'bar',family,style,{active:active.has(st.id),occupied:s.support===st.id&&!s.flight,earned:st.role==='answer'&&s.attempts.some(a=>a.correct&&a.optionId===s.math.getChallengeForRow(st.row!)?.options[st.lane!].id),future:!active.has(st.id),warning:0,impact:s.support===st.id?Math.max(0,1-(s.time-s.landAt)/.3):0});
+  drawArchitectureBody(ctx,p,'bar',family,style,{active:active.has(st.id),occupied:s.support===st.id&&!s.flight,earned:st.role==='answer'&&s.isEarnedOption(s.math.getChallengeForRow(st.row!)!.options[st.lane!].id),future:!active.has(st.id),warning:0,impact:s.support===st.id?Math.max(0,1-(s.time-s.landAt)/.3):0});
   if(st.role==='carrier'&&c.dock){ctx.fillStyle='#d7f1c5';ctx.fillRect(p.x-29,p.y+23,58*Math.min(1,c.remaining/spec.dwell),3);}
  }
  // Sweeper is a mechanical part of the carrier, its location is the exact
@@ -111,7 +112,7 @@ export function renderTransport(ctx:CanvasRenderingContext2D,s:TransportSession,
   }
   if(s.stage==='ride'&&c.dock==='exit'){
    ctx.strokeStyle=s.decisionRemaining>0?'#b8d8a9':'#efad72';ctx.lineWidth=3;
-   ctx.beginPath();ctx.moveTo(c.x-48,gy+26);ctx.lineTo(c.x-48+96*Math.min(1,s.decisionRemaining/3.03),gy+26);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(c.x-48,gy+26);ctx.lineTo(c.x-48+96*Math.min(1,s.decisionRemaining/Math.max(.001,decisionWindow(spec))),gy+26);ctx.stroke();
   }
  }
  drawCharacter(ctx,s);
