@@ -65,7 +65,8 @@ export class CelestialBackground {
     }
     
     const dx = camX - this.lastCamX;
-    const dy = camY - this.lastCamY;
+    // Both camera coordinates are initialized in the same branch above.
+    const dy = camY - this.lastCamY!;
     this.lastCamX = camX;
     this.lastCamY = camY;
     
