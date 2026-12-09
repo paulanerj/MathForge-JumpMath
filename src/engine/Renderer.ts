@@ -1,3 +1,6 @@
+import {architectureOrigin,architecturePlatformState,drawArchitectureBody,drawArchitectureGuide,drawArchitectureGate,architectureCharacter,validateArchitectureStyle,type ArchitectureStyle} from '../visual/LivingArchitecture';
+import {paintArchitectureEnvironment,paintArchitecturePlasma} from '../visual/ArchitectureEnvironment';
+import {terrainTrajectory} from '../adventure/TerrainMotion';
 import {paintPlatformMaterial} from '../visual/MaterialArt';
 import {threatAwareness,expressiveMood,navigationAngle} from '../composer/ThreatAwareness';
 import {objectiveY} from '../composer/ObjectiveLayout';
@@ -518,6 +521,8 @@ export class Renderer {
   config: ZyxConfig;
   lastPlasma: PlasmaPresentationFrame | null = null;
   private skin?:WorldConfig;
+  private architecture?:ArchitectureStyle;
+  setArchitecture(style?:Partial<ArchitectureStyle>){this.architecture=style?validateArchitectureStyle(style):undefined;}
   private sceneRenderer=new SceneRenderer();
   sceneResourceCounts(){return this.sceneRenderer.resourceCounts();}
   dispose(ctx:CanvasRenderingContext2D){this.sceneRenderer.set(undefined);releaseWorldRasterCache(ctx);this.expressionPreview=undefined;this.lastWorldProjection=null;}
@@ -553,14 +558,15 @@ export class Renderer {
     ctx.translate(shakeX, shakeY);
 
     // 1. Celestial background (Layer 0)
-    const skin=this.skin;
+    const skin=this.skin,architecture=engine.adventure?.terrain?this.architecture:undefined;
     const theme=skin?{...engine.state.schema.theme,skyColors:skin.sky}:engine.state.schema.theme;
     this.background.draw(ctx, width, height, camX, camY, t, theme, inFlow, engine.state.kilonovaDist, this.config.flow.bgSpeedMultiplier,skin);
 
     const baseWorld = realmForLevel(engine.state.schema.theme);
     const world=skin?{...baseWorld,structure:skin.material.structure,accent:skin.material.accent}:baseWorld;
     const gap = engine.state.wave ? engine.state.wave.y - engine.state.zyx.y : 9999;
-    drawSignature(ctx, world, t, width, height, gap < this.config.wave.warningDistance);
+    if(architecture)paintArchitectureEnvironment(ctx,width,height,camX,camY,architecture,engine.mathEngine.getCommittedRow()/engine.WIN_CONDITION);
+    else drawSignature(ctx, world, t, width, height, gap < this.config.wave.warningDistance);
     const sceneOrigin=engine.sceneOrigin();
     const sceneProgress=engine.sceneProgress(),landAge=engine.presentation.latestAge;
     const scenePhase=landAge===null?1:Math.min(1,landAge/480);
@@ -582,14 +588,14 @@ export class Renderer {
 
     // 1b. Ambient Target Layer (Layer 1) — environmental number from authoritative math state
     // Drawn in screen space so it sits behind world gameplay but above deep background.
-    this.drawAmbientTarget(ctx, engine, width, height, t);
+    if(!architecture)this.drawAmbientTarget(ctx, engine, width, height, t);
     if(skin&&skin.material.labelStyle!=='legacy')this.drawOperationLabel(ctx,engine,width,height,t);
 
     // 2. Setup World Matrix relative to camera (Layer 3 gameplay)
     ctx.save();
     ctx.translate(width / 2 - camX, height / 2 - camY);
 
-    if(skin?.reaction.path && skin.reaction.activation){
+    if(!architecture&&skin?.reaction.path && skin.reaction.activation){
       const path=engine.presentation.path();ctx.save();ctx.strokeStyle=skin.reaction.energyColor;ctx.globalAlpha=.65;ctx.lineWidth=skin.reaction.pathWidth;ctx.shadowColor=skin.reaction.energyColor;ctx.shadowBlur=skin.reaction.glow*.5;ctx.beginPath();path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.restore();
     }
     // A fixed world-space landmark survives the completed-level handoff. Its
@@ -616,10 +622,21 @@ export class Renderer {
         ctx.restore();}
     }
     // 3. Render High-Fidelity Platforms
+    const earned=architecture?new Set(engine.presentation.path().map(p=>p.id)):undefined;
+    if(architecture)for(const p of engine.platformManager.platforms){
+      if(p.shattered||Math.abs(p.y-camY)>height||Math.abs(p.x-camX)>width)continue;
+      const trajectory=terrainTrajectory(p),origin=architectureOrigin(p,engine.adventure!.time);
+      drawArchitectureGuide(ctx,p,trajectory.kind,origin,architecture,trajectory.amplitudeX,trajectory.amplitudeY);
+    }
     engine.platformManager.platforms.forEach(p => {
       if (Math.abs(p.y - camY) > height || Math.abs(p.x - camX) > width) return;
       if(engine.adventure?.isCollapsed(p)){drawAdventureCollapse(ctx,engine,p);return;}
 
+      if(architecture&&!p.shattered){
+        drawArchitectureBody(ctx,p,world.platform,terrainTrajectory(p).kind,architecture,architecturePlatformState(engine,p,earned!));
+        drawArchitectureGate(ctx,engine,p,architecture);
+        return;
+      }
       const isMorticianMode = engine.state.status === 'DYING';
       if (engine.state.zyx.currentRow > p.rowIdx && !(skin && engine.presentation.activation(p,skin)>0)) {
         ctx.globalAlpha = 0.2;
@@ -709,7 +726,7 @@ export class Renderer {
 
     ctx.restore(); // Restores camera matrix translation and global filters
     ctx.restore(); // Restores shake matrix translation
-    drawAdventureHud(ctx,engine,width);
+    if(!architecture)drawAdventureHud(ctx,engine,width);
 
     const plasma = engine.state.wave
       ? derivePlasmaPresentation({
@@ -748,8 +765,9 @@ export class Renderer {
     // Foreground Debris (Draws above the world space but responds to parallax)
     const protectedAreas=skin&&skin.material.labelStyle!=='legacy'?engine.platformManager.platforms.filter(p=>!p.shattered&&p.rowIdx===engine.state.zyx.currentRow+1).map(p=>{const b=getPlatformVisualBounds(p,world.platform),dx=width/2-camX,dy=height/2-camY;return {minX:b.minX+dx-12,maxX:b.maxX+dx+12,minY:b.minY+dy-12,maxY:b.maxY+dy+(p.route?44:12)};}):[];
     if(skin&&skin.material.labelStyle!=='legacy'){const z=engine.state.zyx;protectedAreas.push({minX:z.x+width/2-camX-48,maxX:z.x+width/2-camX+48,minY:z.y+height/2-camY-155,maxY:z.y+height/2-camY+12});}
-    this.background.drawForegroundDebris(ctx, width, height, t,skin,protectedAreas);
-    if(skin?.plasma.opaque && plasma && plasma.physical.screenY<height && engine.state.impactFlash<=0) this.paintOpaqueBody(ctx,plasma.physical.screenY,width,height,t,skin.plasma.bodyColor);
+    if(!architecture)this.background.drawForegroundDebris(ctx, width, height, t,skin,protectedAreas);
+    if(architecture&&plasma&&engine.state.impactFlash<=0&&architecture.plasma>0)paintArchitecturePlasma(ctx,plasma,width,height,engine.presentation.timeMs,architecture);
+    else if(skin?.plasma.opaque && plasma && plasma.physical.screenY<height && engine.state.impactFlash<=0) this.paintOpaqueBody(ctx,plasma.physical.screenY,width,height,t,skin.plasma.bodyColor);
 
     // 5b. Operation label (Layer 2) — compact plaque; not competing with ambient number
     if(!skin||skin.material.labelStyle==='legacy')this.drawOperationLabel(ctx, engine, width, height, t);
@@ -836,7 +854,8 @@ export class Renderer {
       // Facial expression and gesture convey hesitation without a speech bubble covering answers.
       const bark=undefined;
       const rehearsal=this.expressionPreview?.behavior!==undefined;
-      ZYX.draw(ctx,{...z,...(rehearsal?{sx:1,sy:1,rot:0}:{}),targetAngle:point,bark},mood,this.expressionPreview?.timeMs??engine.presentation.timeMs,!rehearsal&&engine.heat>.35?0:100,pose);
+      const art=this.architecture&&engine.adventure?.terrain&&!this.expressionPreview?architectureCharacter(engine,pose,this.architecture):{visual:z,pose};
+      ZYX.draw(ctx,{...art.visual,...(rehearsal?{sx:1,sy:1,rot:0}:{}),targetAngle:point,bark},mood,this.expressionPreview?.timeMs??engine.presentation.timeMs,!rehearsal&&engine.heat>.35?0:100,art.pose);
     }
     else ZYX.draw(ctx,engine.state.zyx,engine.state.zyx.mood,t,engine.state.kilonovaDist);
   }
