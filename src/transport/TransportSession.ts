@@ -123,3 +123,14 @@ export class TransportSession {
  }
  snapshot(){return {stage:this.stage,support:this.support,position:{...this.position},time:this.time,score:this.score,value:this.value,falls:this.falls,riderOffset:this.riderOffset,labels:this.labels,attempts:this.attempts.map(a=>({...a})),flight:this.flight?{...this.flight}:null};}
 }
+
+/** Review-only direct entry: performs real first answer, return and boarding
+ * offscreen; leaves the complete second challenge and physical clock intact. */
+export function preparePressureRide(s:TransportSession){
+ if(s.profile!=='pressure'||s.stage!=='first')return;
+ const advance=(until:()=>boolean,limit=3000)=>{for(let n=0;n<limit&&!until();n++)s.tick(1/60);if(!until())throw Error('Direct review setup failed');};
+ const jump=(id:string)=>{if(!s.jump(id))throw Error('Direct review jump rejected '+id);advance(()=>!s.flight,180);};
+ const correct=s.level.stations.find(st=>st.row===1&&s.math.getChallengeForRow(1)!.options[st.lane!].isCorrect)!;
+ jump(correct.id);jump('entry');advance(()=>s.canJump('carrier'));jump('carrier');
+ if(s.stage!=='ride')throw Error('Direct review not aboard');
+}
