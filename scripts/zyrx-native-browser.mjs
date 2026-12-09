@@ -41,17 +41,25 @@ async function canvasCheck(page){
  return result;
 }
 async function answer(page,correct){
- const text=await page.locator('.tr-objective').evaluate(el=>el.firstChild?.textContent||'');
- const sum=text.match(/(-?\d+)\s*\+\s*\?\s*=\s*(-?\d+)/);
- const skip=text.match(/(-?\d+)\s*([+−-])\s*(\d+)\s*=\s*\?/);
- const value=sum?Number(sum[2])-Number(sum[1]):skip?Number(skip[1])+(skip[2]==='+'?1:-1)*Number(skip[3]):NaN;
- assert.ok(Number.isFinite(value),'Unsupported equation: '+text);
- const buttons=page.locator('.tr-actions button');
- const choices=await buttons.allTextContents();
- const target=choices.find(t=>/^-?\d+$/.test(t.trim())&&(Number(t)===value)===correct);
- assert.ok(target!==undefined,'No matching answer: '+choices);
- await page.locator('.tr-actions').getByRole('button',{name:target,exact:true}).click({timeout:2500});
+ // Read equation and enabled numeric controls atomically in the live DOM.
+ // A previous boarding/exit button is not evidence that math is ready.
+ const deadline=Date.now()+22000;
+ while(Date.now()<deadline){
+  const frame=await page.evaluate(()=>({text:document.querySelector('.tr-objective')?.firstChild?.textContent||'',choices:[...document.querySelectorAll('.tr-actions button:not(:disabled)')].map(b=>b.textContent.trim()).filter(t=>/^-?\d+$/.test(t))}));
+  const sum=frame.text.match(/(-?\d+)\s*\+\s*\?\s*=\s*(-?\d+)/);
+  const skip=frame.text.match(/(-?\d+)\s*([+−-])\s*(\d+)\s*=\s*\?/);
+  const value=sum?Number(sum[2])-Number(sum[1]):skip?Number(skip[1])+(skip[2]==='+'?1:-1)*Number(skip[3]):NaN;
+  if(Number.isFinite(value)&&frame.choices.length===3){
+   const target=frame.choices.find(t=>(Number(t)===value)===correct);
+   assert.ok(target!==undefined,'No matching numeric choice');
+   await page.locator('.tr-actions').getByRole('button',{name:target,exact:true}).tap({timeout:1500});return;
+  }
+  await page.waitForTimeout(40);
+ }
+ throw Error('Actionable numerical equation and three choices never appeared');
 }
+const cycles=Number(process.env.ZYRX_ENDURANCE_CYCLES||100);
+assert.ok([30,100,500].includes(cycles));
 for(const browserName of ['chromium','webkit']){
  const browser=await pw[browserName].launch({headless:true});
  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
@@ -118,12 +126,12 @@ for(const browserName of ['chromium','webkit']){
    if(cdp){await cdp.send('HeapProfiler.collectGarbage');const heap=await cdp.send('Runtime.getHeapUsage');const counters=await cdp.send('Memory.getDOMCounters');samples.push({cycle,...dom,heapBytes:heap.usedSize,...counters});}
    else samples.push({cycle,...dom});
   };
-  for(let i=0;i<30;i++){
+  for(let i=0;i<cycles;i++){
    await answer(page,true);
    await page.getByRole('button',{name:'Departure dock',exact:true}).waitFor({timeout:5000});
    await page.getByRole('button',{name:'Replay',exact:true}).click();
    await page.locator('.tr-actions button').first().waitFor({timeout:5000});
-   if([4,9,19,29].includes(i))await measure(i+1);
+   if(i===4||(i+1)%25===0||i===cycles-1)await measure(i+1);
   }
   assert.ok(samples.every(s=>s.canvases===1));
   assert.ok(Math.max(...samples.map(s=>s.elements))-Math.min(...samples.map(s=>s.elements))<=12,'DOM accumulation');
@@ -133,8 +141,8 @@ for(const browserName of ['chromium','webkit']){
    assert.ok(samples.at(-1).jsEventListeners-samples[0].jsEventListeners<=30,'listener accumulation');
    await cdp.detach();
   }
-  item.endurance={cycles:30,samples,scope:'real correct jump + session replay; Chromium post-GC heap, DOM and listener counters; WebKit DOM only'};
-  item.checks.push('30 native session rebuilds');
+  item.endurance={cycles,samples,scope:'real correct jump + session replay; Chromium post-GC heap, DOM and listener counters; WebKit DOM only'};
+  item.checks.push(cycles+' native session rebuilds');
   assert.deepEqual(errors,[]);item.status='PASS';
  }catch(error){item.status='FAIL';item.error=String(error);await shot('failure').catch(()=>{});}
  finally{item.errors=errors;report.push(item);await context.close();await browser.close();writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));}
