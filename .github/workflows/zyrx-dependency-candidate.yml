@@ -1,0 +1,52 @@
+name: ZYRX dependency candidate
+on:
+  push:
+    branches: ['feature/zyrx-maintenance-r3']
+    paths: ['.github/workflows/zyrx-dependency-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - name: Full before audit and candidate resolution
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          set +e
+          bun audit --json > artifacts/before.json 2> artifacts/before.stderr
+          echo "AUDIT_BEFORE_STATUS=$?"
+          bun audit --production --json > artifacts/before-production.json 2> artifacts/before-production.stderr
+          echo "AUDIT_BEFORE_PROD_STATUS=$?"
+          set -e
+          node --input-type=module -e 'import fs from "node:fs"; for (const f of ["before","before-production"]) { const a=JSON.parse(fs.readFileSync("artifacts/"+f+".json","utf8")); for(const [pkg,items] of Object.entries(a)) console.log("AUDIT_ITEM "+JSON.stringify({scope:f,pkg,items})); }'
+          npm view source-map-js@1.2.2 version dist.integrity
+          npm view undici@8.12.2 version dist.integrity
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.overrides={...p.overrides,"source-map-js":"1.2.2","undici":"8.12.2"}; fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          bun install
+          bun install --frozen-lockfile
+          git diff --stat
+          node --input-type=module -e 'import fs from "node:fs"; import crypto from "node:crypto"; for(const f of ["package.json","bun.lock"]){const s=fs.readFileSync(f,"utf8");console.log("CANDIDATE_SHA "+f+" "+crypto.createHash("sha256").update(s).digest("hex"));s.split("\n").forEach((line,i)=>console.log("CANDIDATE_LINE "+JSON.stringify({f,i,line})));}'
+          set +e
+          bun audit --json > artifacts/after.json 2> artifacts/after.stderr
+          echo "AUDIT_AFTER_STATUS=$?"
+          bun audit --production --json > artifacts/after-production.json 2> artifacts/after-production.stderr
+          echo "AUDIT_AFTER_PROD_STATUS=$?"
+          set -e
+          node --input-type=module -e 'import fs from "node:fs"; for (const f of ["after","after-production"]) { const a=JSON.parse(fs.readFileSync("artifacts/"+f+".json","utf8")); for(const [pkg,items] of Object.entries(a)) console.log("AUDIT_ITEM "+JSON.stringify({scope:f,pkg,items})); }'
+          cp package.json bun.lock artifacts/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-candidate
+          path: artifacts
