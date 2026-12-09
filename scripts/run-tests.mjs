@@ -38,6 +38,7 @@ const suites = [
    'tests/auto13_gravity_suite.ts',
    'tests/gravity_test_course_suite.ts',
    'tests/architecture_visual_suite.ts',
+   'tests/transport_architecture_suite.ts',
   'tests/composer_interaction_suite.ts',
   'tests/campaign_interaction_suite.ts',
   'tests/characterization/safety_test.ts',
