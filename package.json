@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 3000 --host 0.0.0.0",
-    "build": "vite build",
+    "build": "vite build && node scripts/zyrx-license-evidence.mjs --ship",
     "preview": "vite preview --port 3000 --host 0.0.0.0",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "test": "node ./scripts/run-tests.mjs",
     "test:plasma": "node ./scripts/run-tests.mjs --only=architecture",
     "test:behavioral-freeze": "node ./scripts/run-behavioral-freeze.mjs",
-    "behavioral-freeze:update": "node ./scripts/update-golden-traces.mjs"
+    "behavioral-freeze:update": "node ./scripts/update-golden-traces.mjs",
+    "lint:strict": "tsc --noEmit --strict --pretty false"
   },
   "dependencies": {
     "react": "^19.0.0",
@@ -21,6 +22,8 @@
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
     "@types/node": "^22.14.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "jsdom": "^30.1.1",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",

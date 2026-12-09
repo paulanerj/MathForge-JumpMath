@@ -25,6 +25,9 @@ function walk(folder) {
 walk(dist);
 files.sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 if (!files.some(f => f.path === 'index.html')) throw new Error('Missing dist/index.html');
+// Compare executable content independently of the newly shipped notice file.
+const executableFiles = files.filter(f => f.path !== 'THIRD_PARTY_NOTICES.txt');
+const executableDistSha256 = sha256(JSON.stringify(executableFiles));
 const inventory = new Map(), seen = new Set();
 function packageDir(p) {
   let real, pkg;
@@ -65,6 +68,8 @@ const report = {
   platform: process.platform+'-'+process.arch,
   lockSha256: sha256(readFileSync(path.join(root,'bun.lock'))),
   distSha256: sha256(JSON.stringify(files)),
+  executableDistSha256,
+  executableFiles: executableFiles.length,
   files: files.length,
   bytes: files.reduce((n,f)=>n+f.bytes,0),
   installedPackageVersions: packages.length,
@@ -75,6 +80,7 @@ const report = {
 };
 console.log('ZYRX_BUILD_EVIDENCE '+JSON.stringify({
   node:report.node,platform:report.platform,lockSha256:report.lockSha256,distSha256:report.distSha256,
+  executableDistSha256:report.executableDistSha256,executableFiles:report.executableFiles,
   files:report.files,bytes:report.bytes,installedPackageVersions:report.installedPackageVersions,
   licenseCounts:report.licenseCounts,undeclaredLicenses:report.undeclaredLicenses
 }));

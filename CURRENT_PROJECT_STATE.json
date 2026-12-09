@@ -1,17 +1,17 @@
 {
   "schemaVersion": 2,
-  "program": "ZYRX-MAINTENANCE-FREEZE-R1",
-  "date": "2026-12-08",
+  "program": "ZYRX-PM-SOT-2026-12-09",
+  "date": "2026-12-09",
   "reference": {
     "repository": "paulanerj/MathForge-JumpMath",
     "commit": "b9d6c6a28f50d2f93d9cb7b300a7339abce35fca",
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "ZYRX Frozen Product R1 — AUTO-16 maintenance",
-  "status": "Automated source freeze qualified; physical-device owner acceptance pending; no production promotion or new feature authorization.",
+  "candidate": "Classic final closure — unqualified successor to RC1",
+  "status": "Isolated technical closure; exact qualification, provenance, protection and physical owner acceptance pending. No production promotion.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/ZYRX_FROZEN_PRODUCT_R1.md",
+  "report": "docs/ZYRX_CLASSIC_CLOSURE.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -66,5 +66,12 @@
     "deployment": "dpl_tdHsWASUrXuihM5RKxDDp5UUz8yz",
     "preview": "https://jumpmath-auto01-owner-preview-ghgm3q946-paulanerjs-projects.vercel.app/"
   },
-  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md"
+  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md",
+  "closure": {
+    "baseCommit": "a85a1a42f537aa6bc62fd3986f685f64d904ed26",
+    "branch": "feature/zyrx-classic-final-closure",
+    "rc1Deployment": "dpl_BBuSQymyXn7M7ixtNF4zxpQ4NCEg",
+    "accepted": false,
+    "productionPromotion": false
+  }
 }
