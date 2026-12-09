@@ -1,0 +1,100 @@
+/**
+ * Run against a locally served production build. Playwright is installed into
+ * a separate qualification directory, never into the game dependency graph.
+ * Output is evidence for review, not a physical-device certification.
+ */
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+const modulePath=process.env.ZYRX_PLAYWRIGHT_MODULE;
+if(!modulePath)throw Error('Set ZYRX_PLAYWRIGHT_MODULE to the installed playwright/index.mjs');
+const pw=await import(pathToFileURL(path.resolve(modulePath)).href);
+const base=process.env.ZYRX_TEST_URL||'http://127.0.0.1:3000';
+const output=process.env.ZYRX_BROWSER_OUTPUT||'artifacts/zyrx-browser';
+mkdirSync(output,{recursive:true});
+const report=[];
+const routes={
+ safe:'/?reviewMode=1&transport=1&level=ravine&profile=safe',
+ pressure:'/?reviewMode=1&transport=1&level=tower&profile=pressure&start=ride',
+ material:'/?reviewMode=1&architectureLab=1',
+ gravity:'/?reviewMode=1&gravityCourse=1&test=push'
+};
+const percentiles=values=>{
+ const a=[...values].sort((x,y)=>x-y);
+ const p=q=>a[Math.min(a.length-1,Math.ceil(a.length*q)-1)];
+ return {samples:a.length,median:p(.5),p95:p(.95),p99:p(.99),max:a.at(-1)};
+};
+async function waitText(locator,pattern,ms=20000){
+ const deadline=Date.now()+ms;
+ while(Date.now()<deadline){const t=await locator.textContent({timeout:2000});if(pattern.test(t||''))return t;await new Promise(r=>setTimeout(r,40));}
+ throw Error('Text not reached: '+pattern);
+}
+async function canvasCheck(page){
+ const result=await page.locator('canvas').first().evaluate(c=>{
+  const ctx=c.getContext('2d'),r=c.getBoundingClientRect();
+  const d=ctx.getImageData(0,0,c.width,c.height).data,colors=new Set();
+  for(let i=0;i<d.length;i+=4*113){colors.add(d[i]+','+d[i+1]+','+d[i+2]+','+d[i+3]);}
+  return {width:c.width,height:c.height,cssWidth:r.width,cssHeight:r.height,colors:colors.size};
+ });
+ assert.ok(result.width>0&&result.height>0&&result.cssWidth>0&&result.cssHeight>0&&result.colors>8,JSON.stringify(result));
+ return result;
+}
+async function answer(page,correct){
+ const text=await page.locator('.tr-objective').textContent();
+ const sum=text.match(/(-?\d+)\s*\+\s*\?\s*=\s*(-?\d+)/);
+ const skip=text.match(/(-?\d+)\s*([+−-])\s*(\d+)\s*=\s*\?/);
+ const value=sum?Number(sum[2])-Number(sum[1]):skip?Number(skip[1])+(skip[2]==='+'?1:-1)*Number(skip[3]):NaN;
+ assert.ok(Number.isFinite(value),'Unsupported equation: '+text);
+ const buttons=page.locator('.tr-actions button');
+ const choices=await buttons.allTextContents();
+ const target=choices.find(t=>/^-?\d+$/.test(t.trim())&&(Number(t)===value)===correct);
+ assert.ok(target!==undefined,'No matching answer: '+choices);
+ await page.locator('.tr-actions').getByRole('button',{name:target,exact:true}).click({timeout:2500});
+}
+for(const browserName of ['chromium','webkit']){
+ const browser=await pw[browserName].launch({headless:true});
+ const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const item={browser:browserName,version:browser.version(),checks:[],screenshots:[],frames:null};
+ const shot=async name=>{const filename=browserName+'-'+name+'.png';await page.screenshot({path:path.join(output,filename)});item.screenshots.push(filename);};
+ try{
+  await page.goto(base+routes.safe);await page.locator('.tr-actions button').first().waitFor();
+  await page.getByRole('button',{name:'Toggle diagnostics'}).click();
+  await page.getByRole('button',{name:'Pause',exact:true}).click();
+  const diag=page.locator('.tr-diagnostics'),before=await diag.textContent();
+  await page.waitForTimeout(350);assert.equal(await diag.textContent(),before);
+  item.checks.push('pause preserves time');
+  await shot('safe-portrait');item.checks.push(await canvasCheck(page));
+  await page.setViewportSize({width:844,height:390});await page.waitForTimeout(150);item.checks.push(await canvasCheck(page));await shot('safe-landscape');
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Resume',exact:true}).click();
+  await answer(page,false);await waitText(page.locator('.tr-instruction'),/Choose the number/);
+  await page.locator('.tr-actions button').first().waitFor();
+  await answer(page,true);await page.getByRole('button',{name:'Departure dock',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Departure dock',exact:true}).click();
+  await page.getByRole('button',{name:'Board ferry',exact:true}).click({timeout:22000});
+  await page.getByRole('button',{name:'Disembark',exact:true}).click({timeout:22000});
+  await page.locator('.tr-actions button').first().waitFor();await answer(page,true);
+  await page.locator('.tr-actions').getByRole('button',{name:'Exit',exact:true}).click({timeout:4000});
+  await page.locator('.tr-complete').waitFor();await shot('safe-complete');item.checks.push('full safe route, wrong and correct answers');
+  await page.goto(base+routes.pressure);await page.getByRole('button',{name:'Toggle diagnostics'}).click();
+  await waitText(page.locator('.tr-diagnostics'),/recover/,22000);await shot('pressure-recovery');
+  await page.getByRole('button',{name:'Board lift',exact:true}).click({timeout:30000});
+  await page.locator('.tr-actions button').first().waitFor({timeout:22000});await answer(page,true);
+  await page.locator('.tr-actions').getByRole('button',{name:'Exit',exact:true}).click({timeout:4000});await page.locator('.tr-complete').waitFor();
+  item.checks.push('forced departure, lower catch, reboard and completion');
+  await page.goto(base+routes.material);await page.locator('canvas').first().waitFor();
+  await page.getByRole('button',{name:'Play motion'}).click();
+  const intervals=await page.evaluate(()=>new Promise(resolve=>{let last=null;const values=[];function f(t){if(last!==null)values.push(t-last);last=t;if(values.length>=120)resolve(values);else requestAnimationFrame(f);}requestAnimationFrame(f);}));
+  item.frames=percentiles(intervals);await page.getByRole('button',{name:'Pause motion'}).click();await shot('materials');item.checks.push(await canvasCheck(page));
+  await page.goto(base+routes.gravity);await page.getByRole('button',{name:'Sound off'}).click();await page.getByRole('button',{name:'Sound on'}).click();
+  await page.getByRole('button',{name:'Run',exact:true}).click();
+  await waitText(page.locator('.gc-result'),/Caught|Plasma caught/,15000);await shot('gravity-result');item.checks.push('gravity run and audio toggle smoke');
+  assert.deepEqual(errors,[]);item.status='PASS';
+ }catch(error){item.status='FAIL';item.error=String(error);await shot('failure').catch(()=>{});}
+ finally{item.errors=errors;report.push(item);await context.close();await browser.close();writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));}
+}
+console.log('ZYRX_NATIVE_BROWSER '+JSON.stringify(report));
+if(report.some(r=>r.status!=='PASS'))process.exitCode=1;
