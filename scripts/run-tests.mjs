@@ -44,6 +44,7 @@ const suites = [
    'tests/zyrx_endurance_suite.ts',
    'tests/zyrx_audio_ownership_suite.ts',
    'tests/zyrx_math_ownership_suite.ts',
+   'tests/zyrx_closure_suite.ts',
   'tests/composer_interaction_suite.ts',
   'tests/campaign_interaction_suite.ts',
   'tests/characterization/safety_test.ts',
