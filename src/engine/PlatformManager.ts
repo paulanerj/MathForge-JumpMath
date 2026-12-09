@@ -104,7 +104,8 @@ export class PlatformManager {
         optionId: opt.id,
         challengeId,
         errorModel: opt.errorModel,
-        ...(opt.route?{route:opt.route,displayText:expressionText(opt.route.expression)}:{}),
+        // Platform presentation owns a detached route; the math record remains immutable.
+        ...(opt.route?{route:{...opt.route,expression:{...opt.route.expression}},displayText:expressionText(opt.route.expression)}:{}),
         nextZyxVal: opt.isCorrect ? nextZyxVal : undefined,
       });
     }
