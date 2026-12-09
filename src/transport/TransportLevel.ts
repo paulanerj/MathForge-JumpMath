@@ -6,6 +6,7 @@ export type StationRole='entry'|'answer'|'carrier'|'exit'|'summit';
 export interface Station {id:string;role:StationRole;pos:Vector2D;row?:1|2;lane?:number}
 export interface CarrierSpec {from:Vector2D;to:Vector2D;dwell:number;travel:number;family:'horizontal'|'vertical'}
 export interface TransportLevel {profile:TransportProfile;id:TransportId;title:string;carrier:CarrierSpec;stations:readonly Station[];edges:Readonly<Record<string,readonly string[]>>}
+export const TRANSPORT_VIEWPORT=Object.freeze({width:500,height:800,maxScale:2});
 export const TRANSPORT_RULES=Object.freeze({width:120,height:50,halfRider:130,marginX:18,marginY:10,maxDx:340,maxUp:250,maxDown:220,flight:.8,bounce:.62});
 const station=(id:string,role:StationRole,x:number,y:number,row?:1|2,lane?:number):Station=>({id,role,pos:{x,y},row,lane});
 function makeLevel(id:TransportId):TransportLevel{
@@ -19,7 +20,15 @@ function makeLevel(id:TransportId):TransportLevel{
  for(const p of first)edges[p.id]=['entry'];for(const p of second)edges[p.id]=['summit'];
  return {profile:'safe',id,title:lift?'The Tower':'The Ravine',carrier,stations,edges};
 }
-export const TRANSPORT_LEVELS:Readonly<Record<TransportId,TransportLevel>>={ravine:makeLevel('ravine'),tower:makeLevel('tower')};
+/** Authoring data is immutable at runtime; session state belongs to TransportSession. */
+function freezeLevel(level:TransportLevel):TransportLevel{
+ for(const station of level.stations){Object.freeze(station.pos);Object.freeze(station);}
+ Object.freeze(level.stations);
+ Object.freeze(level.carrier.from);Object.freeze(level.carrier.to);Object.freeze(level.carrier);
+ for(const edge of Object.values(level.edges))Object.freeze(edge);
+ Object.freeze(level.edges);return Object.freeze(level);
+}
+export const TRANSPORT_LEVELS:Readonly<Record<TransportId,TransportLevel>>=Object.freeze({ravine:freezeLevel(makeLevel('ravine')),tower:freezeLevel(makeLevel('tower'))});
 /** Pressure variant has three equal-window mathematical exit choices directly
  * from the carrier. The former exit is a lower retry balcony, not a shortcut. */
 export function pressureLevel(id:TransportId):TransportLevel{
@@ -30,9 +39,15 @@ export function pressureLevel(id:TransportId):TransportLevel{
   if(s.id==='summit')return {...s,pos:{x:exit.x+260,y:exit.y-100}};
   return s;
  });
- return {...base,profile:'pressure',carrier:{...base.carrier,dwell:6},stations,edges:{...base.edges,carrier:['entry','b0','b1','b2'],exit:['carrier']}};
+ return freezeLevel({...base,profile:'pressure',carrier:{...base.carrier,dwell:6},stations,edges:{...base.edges,carrier:['entry','b0','b1','b2'],exit:['carrier']}});
 }
 export const PRESSURE_RULES=Object.freeze({sweepDuration:1.4,gateStart:-90,gateEnd:90,gateHalf:5,bodyHalf:16,edgeLimit:44,fallVX:160,gravity:760,maxFallSpeed:680,retryAllowance:.15});
+/** Common window reserves time for a wrong-answer return before contact. */
+export function decisionWindow(spec:CarrierSpec){return Math.max(0,spec.dwell-PRESSURE_RULES.sweepDuration-TRANSPORT_RULES.flight-TRANSPORT_RULES.bounce-PRESSURE_RULES.retryAllowance);}
+export function remainingDecisionTime(spec:CarrierSpec,time:number){
+ const c=carrierAt(spec,time);
+ return c.dock==='exit'?Math.max(0,c.remaining-PRESSURE_RULES.sweepDuration-TRANSPORT_RULES.flight-TRANSPORT_RULES.bounce-PRESSURE_RULES.retryAllowance):0;
+}
 /** Gate geometry and the collision solver consume this same pose. No answer
  * correctness or player speed is used to determine the mechanism clock. */
 export function pressureGate(spec:CarrierSpec,time:number){
@@ -58,6 +73,10 @@ export function corridor(spec:CarrierSpec){
 export function validateLevel(level:TransportLevel):string[]{
  const errors:string[]=[],ids=new Set(level.stations.map(s=>s.id)),c=corridor(level.carrier),r=TRANSPORT_RULES;
  if(ids.size!==level.stations.length)errors.push('duplicate station');
+ if(![level.carrier.from.x,level.carrier.from.y,level.carrier.to.x,level.carrier.to.y,level.carrier.dwell,level.carrier.travel].every(Number.isFinite)||level.carrier.travel<=0||level.carrier.dwell<=0)errors.push('invalid carrier timing or geometry');
+ if(level.profile==='pressure'&&decisionWindow(level.carrier)<1.5)errors.push('insufficient decision window');
+ for(const required of ['entry','carrier','exit','summit'])if(!ids.has(required))errors.push('missing station '+required);
+ for(const id of Object.keys(level.edges))if(!ids.has(id))errors.push('unknown edge source '+id);
  if(level.carrier.dwell<r.flight+1.5)errors.push('insufficient dock window');
  for(const s of level.stations){
   if(!Number.isFinite(s.pos.x)||!Number.isFinite(s.pos.y))errors.push('nonfinite '+s.id);
@@ -70,6 +89,9 @@ export function validateLevel(level:TransportLevel):string[]{
  // Physical bypass is forbidden, not merely hidden by the graph.
  const start=level.stations.filter(s=>s.id==='entry'||s.row===1),end=level.stations.filter(s=>s.id==='exit'||s.row===2||s.id==='summit');
  for(const a of start)for(const b of end)if(reachable(a.pos,b.pos))errors.push('transport bypass '+a.id+'→'+b.id);
- for(let row=1;row<=2;row++)if(level.stations.filter(s=>s.row===row).length!==3)errors.push('answer count '+row);
+ for(let row=1;row<=2;row++){
+  const options=level.stations.filter(s=>s.row===row);
+  if(options.length!==3||new Set(options.map(s=>s.lane)).size!==3||options.some(s=>s.role!=='answer'||!Number.isInteger(s.lane)||s.lane!<0||s.lane!>2))errors.push('invalid answer lanes '+row);
+ }
  return errors;
 }
