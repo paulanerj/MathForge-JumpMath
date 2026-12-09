@@ -2,7 +2,7 @@ import type {Vector2D,Platform} from '../types';
 import {drawArchitectureBody,ARCHITECTURE_DEFAULT,validateArchitectureStyle,type ArchitecturePalette} from '../visual/LivingArchitecture';
 import {paintArchitectureEnvironment} from '../visual/ArchitectureEnvironment';
 import {clientToCanvasCoords,testPlatformHit} from '../engine/PlatformHitGeometry';
-import {TRANSPORT_RULES} from './TransportLevel';
+import {TRANSPORT_RULES,PRESSURE_RULES} from './TransportLevel';
 import type {TransportSession} from './TransportSession';
 
 const W=500,H=800;
@@ -19,9 +19,10 @@ export class TransportCamera{
  x=0;y=0;scale=1;initialized=false;
  update(s:TransportSession,dt:number){
   const p=s.position;const points=[p];
-  if(!s.flight&&s.stage!=='ride'&&s.stage!=='board')for(const id of s.desired())points.push(s.positionOf(id));
+  if(!s.flight&&s.stage!=='ride'&&s.stage!=='board'&&s.stage!=='recover')for(const id of s.desired())points.push(s.positionOf(id));
   if(!s.flight&&s.stage==='board'&&s.carrier.dock==='entry')points.push(s.positionOf('carrier'));
-  if(s.stage==='ride'&&s.carrier.dock==='exit')points.push(s.positionOf('exit'));
+  if(s.stage==='ride'&&s.carrier.dock==='exit')for(const id of s.desired())points.push(s.positionOf(id));
+  if(s.stage==='recover'&&s.carrier.dock==='exit')points.push(s.positionOf('carrier'));
   if(s.flight)points.push(s.positionOf(s.flight.to));
   const lo=Math.min(...points.map(p=>p.x)),hi=Math.max(...points.map(p=>p.x));
   const minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
@@ -34,7 +35,7 @@ export class TransportCamera{
  projection():TransportProjection{return {x:this.x,y:this.y,scale:this.scale};}
 }
 function visualPlatform(s:TransportSession,id:string):Platform{
- const p=s.positionOf(id),station=s.station(id),label=s.labels[id]||({entry:'DOCK',carrier:s.level.id==='tower'?'LIFT':'FERRY',exit:'DOCK',summit:'EXIT'} as Record<string,string>)[id]||'';
+ const p=s.positionOf(id),station=s.station(id),label=s.labels[id]||({entry:'DOCK',carrier:s.level.id==='tower'?'LIFT':'FERRY',exit:s.profile==='pressure'?'RETRY':'DOCK',summit:'EXIT'} as Record<string,string>)[id]||'';
  return {id,rowIdx:station.row??0,x:p.x,y:p.y,width:120,height:50,val:0,isCorrect:false,displayText:label};
 }
 /** The camera used for picking is exactly the last rendered projection. Only
@@ -46,10 +47,11 @@ export function pickTransport(canvas:HTMLCanvasElement,s:TransportSession,projec
 }
 function drawCharacter(ctx:CanvasRenderingContext2D,s:TransportSession){
  const p=s.position,f=s.flight,t=s.time,land=Math.max(0,1-(t-s.landAt)/.3),flight=f?Math.sin(Math.PI*Math.min(1,f.elapsed/f.duration)):0;
- ctx.save();ctx.translate(p.x,p.y-22);ctx.scale(1+.15*land-.1*flight,1-.15*land+.16*flight);
+ const fall=s.fall?Math.min(1,s.fall.vy/600):0,brace=Math.min(1,s.riderOffset/44);
+ ctx.save();ctx.translate(p.x,p.y-22);ctx.rotate(fall*.17+brace*.12);ctx.scale(1+.15*land-.1*flight-.2*fall+.15*brace,1-.15*land+.16*flight+.33*fall-.12*brace);
  const fill=ctx.createLinearGradient(0,-100,0,0);fill.addColorStop(0,'#c2f7dc');fill.addColorStop(.45,'#6bceb4');fill.addColorStop(1,'#287b75');
  ctx.fillStyle=fill;ctx.strokeStyle='#d5f5e0';ctx.lineWidth=1.8;
- const lean=f?Math.sign(s.positionOf(f.to).x-f.from.x)*8*flight:Math.sin(t*2.3)*1.7;
+ const lean=f?Math.sign(s.positionOf(f.to).x-f.from.x)*8*flight:Math.sin(t*2.3)*1.7+brace*9+fall*8;
  ctx.beginPath();ctx.moveTo(-22,0);ctx.bezierCurveTo(-35,-30,-31,-83,lean-12,-96);ctx.bezierCurveTo(lean-2,-102,lean+9,-100,lean+19,-89);ctx.bezierCurveTo(35,-65,35,-22,22,0);ctx.quadraticCurveTo(0,5,-22,0);ctx.closePath();ctx.fill();ctx.stroke();
  ctx.strokeStyle='#b6ead2';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(lean,-96);ctx.quadraticCurveTo(lean+6,-109,lean+2,-120);ctx.stroke();
  ctx.fillStyle='#f0f6bf';ctx.beginPath();ctx.arc(lean+2,-120,5,0,Math.PI*2);ctx.fill();
@@ -94,6 +96,23 @@ export function renderTransport(ctx:CanvasRenderingContext2D,s:TransportSession,
   }
   drawArchitectureBody(ctx,p,'bar',family,style,{active:active.has(st.id),occupied:s.support===st.id&&!s.flight,earned:st.role==='answer'&&s.attempts.some(a=>a.correct&&a.optionId===s.math.getChallengeForRow(st.row!)?.options[st.lane!].id),future:!active.has(st.id),warning:0,impact:s.support===st.id?Math.max(0,1-(s.time-s.landAt)/.3):0});
   if(st.role==='carrier'&&c.dock){ctx.fillStyle='#d7f1c5';ctx.fillRect(p.x-29,p.y+23,58*Math.min(1,c.remaining/spec.dwell),3);}
+ }
+ // Sweeper is a mechanical part of the carrier, its location is the exact
+ // collision face used by the runtime. Retracted before its armed stroke.
+ if(s.profile==='pressure'){
+  const gate=s.gate,gx=c.x+gate.x,gy=c.y;
+  ctx.strokeStyle='#bba47b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(c.x-92,gy+19);ctx.lineTo(c.x+92,gy+19);ctx.stroke();
+  if(gate.active){
+   const half=PRESSURE_RULES.gateHalf;
+   beam(ctx,gx-half,gy-112,half*2,102);
+   ctx.fillStyle='#f2b47c';ctx.fillRect(gx+half-2,gy-108,3,98);
+  }else{
+   ctx.fillStyle='#967f60';ctx.fillRect(gx-10,gy+12,20,11);
+  }
+  if(s.stage==='ride'&&c.dock==='exit'){
+   ctx.strokeStyle=s.decisionRemaining>0?'#b8d8a9':'#efad72';ctx.lineWidth=3;
+   ctx.beginPath();ctx.moveTo(c.x-48,gy+26);ctx.lineTo(c.x-48+96*Math.min(1,s.decisionRemaining/3.03),gy+26);ctx.stroke();
+  }
  }
  drawCharacter(ctx,s);
  ctx.restore();
