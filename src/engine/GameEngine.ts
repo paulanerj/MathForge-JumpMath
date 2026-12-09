@@ -1,3 +1,4 @@
+import {advanceHostClock} from './HostClock';
 import {resolveLandingMath,landingOperand} from './LandingTransaction';
 import {jumpArcPhase,linearFlight,bounceArc} from './PhysicalMotion';
 import {advancePlasma,plasmaContact,plasmaHeat} from './PlasmaSimulation';
@@ -1180,8 +1181,7 @@ export class GameEngine {
       const profile = this.profiler.enabled;
       const start = profile ? performance.now() : 0;
       const frozen = this.calibrationFrozen || this.plasmaFrozen;
-      if (frozen) this.clock.reset();
-      const result = frozen ? {steps:0,droppedSeconds:0} : this.clock.advance(elapsed,this.config.gameplay.maxDeltaTime,dt=>this.update(dt));
+      const result=advanceHostClock(this.clock,elapsed,this.config.gameplay.maxDeltaTime,!frozen,dt=>this.update(dt));
       // Clamp only when selecting a row. Intentional flight and probe framing remain untouched.
       if(!frozen) this.frameDecision();
       const afterUpdate = profile ? performance.now() : 0;
