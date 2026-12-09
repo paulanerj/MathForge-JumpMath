@@ -41,7 +41,7 @@ async function canvasCheck(page){
  return result;
 }
 async function answer(page,correct){
- const text=await page.locator('.tr-objective').textContent();
+ const text=await page.locator('.tr-objective').evaluate(el=>el.firstChild?.textContent||'');
  const sum=text.match(/(-?\d+)\s*\+\s*\?\s*=\s*(-?\d+)/);
  const skip=text.match(/(-?\d+)\s*([+−-])\s*(\d+)\s*=\s*\?/);
  const value=sum?Number(sum[2])-Number(sum[1]):skip?Number(skip[1])+(skip[2]==='+'?1:-1)*Number(skip[3]):NaN;
