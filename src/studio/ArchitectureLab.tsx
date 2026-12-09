@@ -15,7 +15,19 @@ const VARIANTS:readonly {name:string;palette:ArchitecturePalette;detail:number;d
 export default function ArchitectureLab(){
  const [family,setFamily]=useState<ArchitectureFamily>('horizontal'),[phase,setPhase]=useState(.2),[warning,setWarning]=useState(0),[detail,setDetail]=useState(.85),[depth,setDepth]=useState(.8),[active,setActive]=useState(true),[playing,setPlaying]=useState(false);
  const canvases=useRef<(HTMLCanvasElement|null)[]>([]);
- useEffect(()=>{if(!playing)return;let raf=0,last=performance.now();const animate=(now:number)=>{const dt=Math.min(.1,(now-last)/1000);last=now;if(!document.hidden)setPhase(v=>(v+dt/5)%1);raf=requestAnimationFrame(animate);};raf=requestAnimationFrame(animate);return()=>cancelAnimationFrame(raf);},[playing]);
+ useEffect(()=>{
+  if(!playing)return;
+  let raf=0,last:number|null=null;
+  const visibility=()=>{last=null;};
+  const animate=(now:number)=>{
+   if(document.hidden){last=null;}
+   else {const dt=last===null?0:Math.max(0,Math.min(.1,(now-last)/1000));last=now;if(dt>0)setPhase(v=>(v+dt/5)%1);}
+   raf=requestAnimationFrame(animate);
+  };
+  document.addEventListener('visibilitychange',visibility);
+  raf=requestAnimationFrame(animate);
+  return()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',visibility);};
+ },[playing]);
  useEffect(()=>{
  const kind=family==='fracture-study'?'stable':family;
  const trajectory:TerrainTrajectory={kind,amplitudeX:kind==='stable'||kind==='vertical'?0:24,amplitudeY:kind==='stable'||kind==='horizontal'?0:24,period:5,phase:0};
