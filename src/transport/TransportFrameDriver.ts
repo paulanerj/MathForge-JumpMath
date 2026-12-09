@@ -1,3 +1,4 @@
+import {advanceHostClock} from '../engine/HostClock';
 import {FixedStepClock} from '../engine/FixedStepClock';
 
 /** Lifecycle adapter. Suspension invalidates the timestamp, so the first
@@ -10,6 +11,6 @@ export class TransportFrameDriver {
   if(!active||!Number.isFinite(now)){this.suspend();return 0;}
   if(this.last===null){this.last=now;return 0;}
   const dt=Math.max(0,(now-this.last)/1000);this.last=now;
-  return this.clock.advance(dt,.1,tick).steps;
+  return advanceHostClock(this.clock,dt,.1,true,tick).steps;
  }
 }
