@@ -1,0 +1,48 @@
+name: ZYRX R3 recovery interaction requalification
+on:
+  push:
+    branches: ['qualification/zyrx-r3-webkit-retry']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - run: npm run lint && node_modules/.bin/tsc -p tsconfig.maintenance.json && npm test && npm run test:behavioral-freeze && npm run build
+      - name: Build inventory
+        run: |
+          mkdir -p artifacts/zyrx-browser
+          node scripts/zyrx-build-evidence.mjs --full > artifacts/zyrx-browser/build-evidence.txt
+          node scripts/zyrx-advisory-audit.mjs --require-clean | tee artifacts/zyrx-browser/advisories.txt
+          head -n 1 artifacts/zyrx-browser/build-evidence.txt
+          sha256sum package.json bun.lock
+      - name: Install isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/zyrx-browser" --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/zyrx-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Native browser scenarios
+        run: |
+          npm run preview -- --host 127.0.0.1 > "$RUNNER_TEMP/zyrx-preview.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            sleep 1
+          done
+          ZYRX_PLAYWRIGHT_MODULE="$RUNNER_TEMP/zyrx-browser/node_modules/playwright/index.mjs" node scripts/zyrx-native-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zyrx-native-browser-evidence
+          path: artifacts/zyrx-browser
+          if-no-files-found: warn
