@@ -1,3 +1,4 @@
+import {hunterPosition,chooseHunterPath,hunterPeriodFor} from './HazardPolicy';
 import {GRAVITY_TERRAIN,releaseGate,sweptCatch,canReach,transferWindows,type ReleaseGate,type FallMotion} from './GravityTerrain';
 import {terrainPosition,terrainTrajectory} from './TerrainMotion';
 import {physicalUrgency} from '../composer/ThreatAwareness';
@@ -14,12 +15,7 @@ export function behavior(row:number):PlatformBehavior{return row<=0?'stable':row
 export function adventureVariantFromSearch(search:string):AdventureVariant|undefined{const q=new URLSearchParams(search);if(q.get('reviewMode')!=='1')return;return q.get('adventure')==='1'?'classic':q.get('adventure')==='2'?'living':q.get('adventure')==='3'?'world':q.get('adventure')==='4'?'expedition':q.get('adventure')==='5'?'branching':q.get('adventure')==='6'?'universe':q.get('adventure')==='7'?'terrain':q.get('adventure')==='8'?'gravity':undefined;}
 export function adventureFromSearch(search:string){return adventureVariantFromSearch(search)!==undefined;}
 /** All positions and clocks are in world units, not presentation units. */
-export function hunterPosition(path:HunterPath,phase:number){
- if(path==='sweep')return {x:Math.sin(phase)*140,y:Math.sin(phase*3)*44+48};
- if(path==='figure-eight')return {x:Math.sin(phase)*155,y:Math.sin(phase*2)*65+35};
- if(path==='patrol')return {x:Math.sin(phase)*155,y:Math.cos(phase)*36+35};
- return {x:Math.sin(phase)*155,y:Math.cos(phase)*95+35};
-}
+export {hunterPosition} from './HazardPolicy';
 /** Deterministic gameplay. Old lock-on-launch mode is still available. The new mode
  * tracks the selected moving destination until actual commitment; no math is resolved early. */
 export class AdventureRuntime {
@@ -75,8 +71,8 @@ export class AdventureRuntime {
   * All lanes use the same recipe; a touched gem is only paid after a correct landing. */
  routeGem(e:GameEngine,p:Platform){const z=e.state.zyx,start=z.jumping?z.start:z,flight=this.flightProfile(e,z.jumping);const drift=Math.sin(this.time*2.1+p.rowIdx)*25;return {id:p.id,x:(start.x+p.x)/2+drift,y:(start.y+p.y)/2-flight.apex-44,r:9,bonus:this.expedition&&Math.cos((this.time-this.rowStart)*Math.PI/1.4)<-.72};}
  routeObjects(e:GameEngine){if(!this.world||this.terrain)return [];const z=e.state.zyx;return e.platformManager.platforms.filter(p=>p.rowIdx===z.currentRow+1&&!p.shattered&&!(z.jumping&&this.flightGem&&p.id===e.targetPlatform?.id)).map(p=>this.routeGem(e,p));}
- hunterPath(row:number):HunterPath{return this.branching&&this.encounter.primary!=='campaign'?this.encounter.primary:!this.living?'ellipse':this.world&&row>=9?'sweep':(['ellipse','figure-eight','patrol'] as const)[Math.max(0,Math.floor(row/3)-1)%3];}
- hunterPeriod(row:number){return !this.living?ADVENTURE_RULES.orbiterPeriod:Math.max(2.6,ADVENTURE_RULES.orbiterPeriod-Math.floor(row/3)*.15+(this.world?(.5-this.fluency)*.8:0))/(this.branching?this.encounter.pace:1);}
+ hunterPath(row:number):HunterPath{return chooseHunterPath(row,this.branching,this.living,this.world,this.encounter.primary);}
+ hunterPeriod(row:number){return hunterPeriodFor(row,this.living,this.world,this.fluency,this.branching,this.encounter.pace,ADVENTURE_RULES.orbiterPeriod);}
  orbiter(e:GameEngine,at=this.time,path?:HunterPath){const next=e.state.zyx.currentRow+1;if(this.terrain||next%3!==0||this.hazardDisabled)return null;
   const row=e.platformManager.platforms.filter(p=>p.rowIdx===next);if(row.length!==3)return null;
   const cx=row.reduce((s,p)=>s+p.x,0)/3,cy=row.reduce((s,p)=>s+p.y,0)/3;
