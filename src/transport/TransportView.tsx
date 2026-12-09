@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
-import {FixedStepClock} from '../engine/FixedStepClock';
+import {TransportFrameDriver} from './TransportFrameDriver';
 import {registerCanvas,prepareCanvas,unregisterCanvas} from '../engine/CanvasSurface';
 import {TransportSession,preparePressureRide} from './TransportSession';
 import {TransportCamera,renderTransport,pickTransport,type TransportProjection} from './TransportArt';
-import type {TransportId,TransportProfile} from './TransportLevel';
+import {TRANSPORT_VIEWPORT,type TransportId,type TransportProfile} from './TransportLevel';
 import type {ArchitecturePalette} from '../visual/LivingArchitecture';
 import './transport.css';
 
@@ -12,31 +12,33 @@ export default function TransportView(){
  const canvas=useRef<HTMLCanvasElement>(null),session=useRef<TransportSession|null>(null),projection=useRef<TransportProjection|null>(null);
  const [level,setLevel]=useState<TransportId>(initial),[generation,setGeneration]=useState(0),[seed,setSeed]=useState(0),[paused,setPaused]=useState(false),[diagnostics,setDiagnostics]=useState(false),[palette,setPalette]=useState<ArchitecturePalette>('jade'),[snapshot,setSnapshot]=useState<ReturnType<TransportSession['snapshot']>|null>(null),[error,setError]=useState('');
  const [profile,setProfile]=useState<TransportProfile>(new URLSearchParams(location.search).get('profile')==='pressure'?'pressure':'safe'),[direct,setDirect]=useState(new URLSearchParams(location.search).get('start')==='ride');
- const pauseRef=useRef(false),paletteRef=useRef<ArchitecturePalette>('jade'),dirty=useRef(true);
+ const driverRef=useRef<TransportFrameDriver|null>(null),pauseRef=useRef(false),paletteRef=useRef<ArchitecturePalette>('jade'),dirty=useRef(true);
  function restart(){pauseRef.current=false;setPaused(false);setGeneration(n=>n+1);}
  function select(id:TransportId){setLevel(id);restart();}
- function pause(){pauseRef.current=!pauseRef.current;setPaused(pauseRef.current);dirty.current=true;}
+ function pause(){driverRef.current?.suspend();pauseRef.current=!pauseRef.current;setPaused(pauseRef.current);dirty.current=true;}
  useEffect(()=>{paletteRef.current=palette;dirty.current=true;},[palette]);
  useEffect(()=>{
   const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx){setError('Canvas unavailable');return;}
   let s:TransportSession;setError('');setSnapshot(null);projection.current=null;
   try{s=new TransportSession(level,'transport-review-'+seed,profile);if(direct&&profile==='pressure')preparePressureRide(s);}catch(err){setError(String(err));return;}
-  session.current=s;registerCanvas(c,500,800,2);
-  const camera=new TransportCamera(),clock=new FixedStepClock();camera.update(s,0);let raf=0,last=performance.now(),refresh=0;
+  session.current=s;registerCanvas(c,TRANSPORT_VIEWPORT.width,TRANSPORT_VIEWPORT.height,TRANSPORT_VIEWPORT.maxScale);
+  const camera=new TransportCamera(),driver=new TransportFrameDriver();driverRef.current=driver;camera.update(s,0);let raf=0,refresh=0;
   const publish=()=>{setSnapshot(s.snapshot());};
   function draw(){prepareCanvas(c!,ctx!);renderTransport(ctx!,s,camera,paletteRef.current);projection.current=camera.projection();dirty.current=false;}
   draw();publish();
   const loop=(now:number)=>{
-   const dt=Math.max(0,(now-last)/1000);last=now;
-   if(!pauseRef.current&&!document.hidden){
-    clock.advance(dt,.1,step=>{s.tick(step);camera.update(s,step);});
-    draw();if(now-refresh>=100){publish();refresh=now;}
-   }else{clock.reset();if(dirty.current)draw();}
+   const active=!pauseRef.current&&!document.hidden&&s.stage!=='complete'&&s.stage!=='lost';
+   const steps=driver.frame(now,active,step=>{s.tick(step);camera.update(s,step);});
+   if(active||dirty.current||steps>0)draw();
+   if(steps>0&&(now-refresh>=100||s.stage==='complete'||s.stage==='lost')){publish();refresh=now;}
    raf=requestAnimationFrame(loop);
   };
-  const resize=()=>{dirty.current=true;};window.addEventListener('resize',resize);
+  const resize=()=>{dirty.current=true;};
+  const visibility=()=>{driver.suspend();dirty.current=true;};
+  window.addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;observer?.observe(c);
   raf=requestAnimationFrame(loop);
-  return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);unregisterCanvas(c);session.current=null;projection.current=null;};
+  return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);observer?.disconnect();driver.suspend();driverRef.current=null;unregisterCanvas(c);session.current=null;projection.current=null;};
  },[level,generation,seed,profile,direct]);
  function jump(id:string){const s=session.current;if(!s||pauseRef.current)return;if(s.jump(id))setSnapshot(s.snapshot());}
  const s=session.current,active=snapshot&&s?s.desired().filter(id=>s.canJump(id)):[],carrier=s?.carrier;
@@ -49,7 +51,7 @@ export default function TransportView(){
    <div className="tr-instruction">{s?.instruction()??'Preparing level'}{carrier&&(snapshot?.stage==='board'||snapshot?.stage==='ride')&&<span> · {carrier.dock?(profile==='pressure'&&snapshot.stage==='ride'&&carrier.dock==='exit'?s!.decisionRemaining.toFixed(1)+'s to choose':Math.max(0,carrier.remaining).toFixed(1)+'s at dock'):Math.ceil(snapshot.stage==='board'?carrier.untilEntry:carrier.untilExit)+'s to dock'}</span>}</div>
    {diagnostics&&snapshot&&<div className="tr-diagnostics">Support {snapshot.support} · {snapshot.stage} · Operand {snapshot.value} · Time {snapshot.time.toFixed(1)}s · Falls {snapshot.falls} · Seed {seed}</div>}
   </header>
-  <section className="tr-stage"><canvas ref={canvas} width={500} height={800} aria-label="Interactive architectural world" onPointerDown={e=>{const s=session.current,p=projection.current;if(s&&p&&!pauseRef.current){const id=pickTransport(e.currentTarget,s,p,e.clientX,e.clientY);if(id)jump(id);}}}/>
+  <section className="tr-stage"><canvas ref={canvas} width={TRANSPORT_VIEWPORT.width} height={TRANSPORT_VIEWPORT.height} aria-label="Interactive architectural world" onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;const s=session.current,p=projection.current;if(s&&p&&!pauseRef.current){const id=pickTransport(e.currentTarget,s,p,e.clientX,e.clientY);if(id)jump(id);}}}/>
    {error&&<div className="tr-overlay" role="alert">{error}</div>}
    {paused&&<div className="tr-overlay">Paused</div>}
    {snapshot?.stage==='lost'&&<div className="tr-overlay"><strong>No support reached</strong><button onClick={restart}>Replay</button></div>}
