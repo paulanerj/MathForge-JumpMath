@@ -7,6 +7,7 @@ const composer = new URLSearchParams(window.location.search).get('composer') ===
 const root=createRoot(document.getElementById('root')!);
 async function boot(){
  const route=new URLSearchParams(window.location.search);
+ if(route.get('reviewMode')==='1'&&route.get('architectureLab')==='1'){const {default:ArchitectureLab}=await import('./studio/ArchitectureLab');root.render(<ArchitectureLab/>);return;}
  if(route.get('reviewMode')==='1'&&route.get('gravityCourse')==='1'){const {default:GravityTestCourseView}=await import('./studio/GravityTestCourseView');root.render(<GravityTestCourseView/>);return;}
  if(composer){const {default:WorldComposer}=await import('./composer/WorldComposer');root.render(<WorldComposer />);return;}
  if(studio){const {default:LevelStudio}=await import('./studio/LevelStudio');root.render(<LevelStudio />);return;}
