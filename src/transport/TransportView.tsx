@@ -10,7 +10,7 @@ import './transport.css';
 const initial=():TransportId=>new URLSearchParams(location.search).get('level')==='tower'?'tower':'ravine';
 export default function TransportView(){
  const canvas=useRef<HTMLCanvasElement>(null),session=useRef<TransportSession|null>(null),projection=useRef<TransportProjection|null>(null);
- const [level,setLevel]=useState<TransportId>(initial),[generation,setGeneration]=useState(0),[seed,setSeed]=useState(0),[paused,setPaused]=useState(false),[diagnostics,setDiagnostics]=useState(false),[palette,setPalette]=useState<ArchitecturePalette>('jade'),[snapshot,setSnapshot]=useState<ReturnType<TransportSession['snapshot']>|null>(null),[error,setError]=useState('');
+ const [level,setLevel]=useState<TransportId>(initial),[generation,setGeneration]=useState(0),[seed,setSeed]=useState(0),[paused,setPaused]=useState(false),[diagnostics,setDiagnostics]=useState(false),[palette,setPalette]=useState<ArchitecturePalette>('jade'),[snapshot,setSnapshot]=useState<ReturnType<TransportSession['viewSnapshot']>|null>(null),[error,setError]=useState('');
  const [profile,setProfile]=useState<TransportProfile>(new URLSearchParams(location.search).get('profile')==='pressure'?'pressure':'safe'),[direct,setDirect]=useState(new URLSearchParams(location.search).get('start')==='ride');
  const driverRef=useRef<TransportFrameDriver|null>(null),pauseRef=useRef(false),paletteRef=useRef<ArchitecturePalette>('jade'),dirty=useRef(true);
  function restart(){pauseRef.current=false;setPaused(false);setGeneration(n=>n+1);}
@@ -23,7 +23,7 @@ export default function TransportView(){
   try{s=new TransportSession(level,'transport-review-'+seed,profile);if(direct&&profile==='pressure')preparePressureRide(s);}catch(err){setError(String(err));return;}
   session.current=s;registerCanvas(c,TRANSPORT_VIEWPORT.width,TRANSPORT_VIEWPORT.height,TRANSPORT_VIEWPORT.maxScale);
   const camera=new TransportCamera(),driver=new TransportFrameDriver();driverRef.current=driver;camera.update(s,0);let raf=0,refresh=0;
-  const publish=()=>{setSnapshot(s.snapshot());};
+  const publish=()=>{setSnapshot(s.viewSnapshot());};
   function draw(){prepareCanvas(c!,ctx!);renderTransport(ctx!,s,camera,paletteRef.current);projection.current=camera.projection();dirty.current=false;}
   draw();publish();
   const loop=(now:number)=>{
@@ -40,7 +40,7 @@ export default function TransportView(){
   raf=requestAnimationFrame(loop);
   return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);observer?.disconnect();driver.suspend();driverRef.current=null;unregisterCanvas(c);session.current=null;projection.current=null;};
  },[level,generation,seed,profile,direct]);
- function jump(id:string){const s=session.current;if(!s||pauseRef.current)return;if(s.jump(id))setSnapshot(s.snapshot());}
+ function jump(id:string){const s=session.current;if(!s||pauseRef.current)return;if(s.jump(id))setSnapshot(s.viewSnapshot());}
  const s=session.current,active=snapshot&&s?s.desired().filter(id=>s.canJump(id)):[],carrier=s?.carrier;
  const objective=s?.objective;
  return <main className="transport-review">
