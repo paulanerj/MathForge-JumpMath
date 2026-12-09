@@ -17,6 +17,10 @@
     "src/transport/TransportLevel.ts",
     "src/transport/TransportFrameDriver.ts",
     "src/visual/realms.ts",
-    "src/types.ts"
+    "src/types.ts",
+    "src/math/MathChallengeEngine.ts",
+    "src/math/MathModeRegistry.ts",
+    "src/math/objectivePresentation.ts",
+    "src/engine/RowFramingDiagnostics.ts"
   ]
 }
