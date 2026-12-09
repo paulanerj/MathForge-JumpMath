@@ -81,7 +81,22 @@ for(const browserName of ['chromium','webkit']){
   await page.locator('.tr-complete').waitFor();await shot('safe-complete');item.checks.push('full safe route, wrong and correct answers');
   await page.goto(base+routes.pressure);await page.getByRole('button',{name:'Toggle diagnostics'}).click();
   await waitText(page.locator('.tr-diagnostics'),/recover/,22000);await shot('pressure-recovery');
-  await page.getByRole('button',{name:'Board lift',exact:true}).click({timeout:30000});
+  // A recovery boarding window is deliberately narrow. Use a real touch
+  // action and retry a missed opportunity on a later carrier cycle, as a
+  // human can. Never force a click or modify simulation/decision time.
+  let boarded=false;const boardingAttempts=[];
+  for(let attempt=0;attempt<4&&!boarded;attempt++){
+   try{
+    const lift=page.getByRole('button',{name:'Board lift',exact:true});
+    await lift.waitFor({state:'visible',timeout:30000});
+    const hit=await lift.evaluate(el=>{const r=el.getBoundingClientRect();const target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {width:r.width,height:r.height,x:r.x,y:r.y,hit:target?.tagName,own:target===el||el.contains(target)};});
+    boardingAttempts.push(hit);
+    await lift.tap({timeout:900});
+    await waitText(page.locator('.tr-diagnostics'),/ride/,4000);
+    boarded=true;
+   }catch(e){boardingAttempts.push({retry:String(e).slice(0,350)});}
+  }
+  item.boardingAttempts=boardingAttempts;assert.ok(boarded,'Recovery boarding never accepted a real touch');
   await page.locator('.tr-actions button').first().waitFor({timeout:22000});await answer(page,true);
   await page.locator('.tr-actions').getByRole('button',{name:'Exit',exact:true}).click({timeout:4000});await page.locator('.tr-complete').waitFor();
   item.checks.push('forced departure, lower catch, reboard and completion');
