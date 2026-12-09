@@ -27,6 +27,15 @@
     "src/engine/PhysicalMotion.ts",
     "src/engine/PlasmaSimulation.ts",
     "src/engine/HostClock.ts",
-    "src/adventure/HazardPolicy.ts"
+    "src/adventure/HazardPolicy.ts",
+    "src/engine/LandingEffects.ts",
+    "src/engine/FlightStep.ts",
+    "src/engine/RecoveryPose.ts",
+    "src/engine/VisibilityLifecycle.ts",
+    "src/engine/GameEngine.ts",
+    "src/engine/Renderer.ts",
+    "src/audio/SoundEngine.ts",
+    "src/transport/TransportSession.ts",
+    "src/transport/TransportArt.ts"
   ]
 }
