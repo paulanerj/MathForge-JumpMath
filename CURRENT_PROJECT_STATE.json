@@ -66,5 +66,37 @@
     "deployment": "dpl_tdHsWASUrXuihM5RKxDDp5UUz8yz",
     "preview": "https://jumpmath-auto01-owner-preview-ghgm3q946-paulanerjs-projects.vercel.app/"
   },
-  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md"
+  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md",
+  "classicFreezeCandidate": {
+    "status": "Automated-qualified freeze candidate, not final owner acceptance or production promotion",
+    "runtimeCommit": "a85a1a42f537aa6bc62fd3986f685f64d904ed26",
+    "checkpoint": "sot/zyrx-classic-freeze-candidate-2026-12-09",
+    "developmentBranch": "feature/zyrx-maintenance-close",
+    "deployment": "dpl_BBuSQymyXn7M7ixtNF4zxpQ4NCEg",
+    "preview": "https://jumpmath-auto01-owner-preview-5xqgnc2pn-paulanerjs-projects.vercel.app/",
+    "evidence": "docs/ZYRX_CLASSIC_CLOSURE.md",
+    "ownerProcedure": "docs/ZYRX_CLASSIC_OWNER_ACCEPTANCE.md",
+    "distSha256": "d5a70508b266c927fa50d48d7893da6afbfdc465036a19981edfe6644f1f9c90",
+    "windowsDistSha256": "fe484f0aa7490b51594eaa8713acb6bfac868822c97083785f532621524c215f",
+    "lockSha256": "7ec1132a863abdcbf4c44c3e5807a9303480304d3d1fe7e67309d746d7a97ea0",
+    "windowsAndNativeRun": 48347339690,
+    "inventoryRun": 48347641442,
+    "strictCandidateRun": 48348029726,
+    "priorR4": {
+      "native100": 48338179126,
+      "native500": 48337513880,
+      "visualArtifact": 16302775462,
+      "audioArtifact": 16299924676
+    },
+    "gates": {
+      "automated": "PASS",
+      "windows": "PASS",
+      "security": "PASS zero current registry findings",
+      "fullStrict": "Not passed: 1646 diagnostic lines; declaration-only experiment queued",
+      "runtimeLicenseNotices": "Collected all three runtime packages; distribution and asset provenance pending",
+      "physicalDevices": "Not tested",
+      "owner": "Not approved",
+      "production": "Not promoted"
+    }
+  }
 }
