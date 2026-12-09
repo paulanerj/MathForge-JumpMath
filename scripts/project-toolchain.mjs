@@ -1,7 +1,7 @@
 /**
  * Resolve toolchain binaries from this project's node_modules only.
  */
-import { chmodSync, copyFileSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'fs';
+import { chmodSync, copyFileSync, mkdtempSync, readdirSync, readFileSync, statSync, rmSync } from 'fs';
 import { spawnSync } from 'child_process';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -49,18 +49,34 @@ function candidateBins() {
   return found;
 }
 
-function runnableCopy(bin) {
+// Missing platform-specific candidates are normal, especially on Windows.
+const tempCopies = new Set();
+process.once('exit', () => {
+  for (const dir of tempCopies) {
+    try { rmSync(dir, { recursive: true, force: true }); } catch { /* best effort at process exit */ }
+  }
+});
+export function runnableCopy(bin) {
+  try { if (!statSync(bin).isFile()) return null; } catch { return null; }
   if (canRun(bin)) return bin;
-  const dir = mkdtempSync(path.join(tmpdir(), 'jumpmath-esbuild-'));
-  const copy = path.join(dir, path.basename(bin));
-  copyFileSync(bin, copy);
-  try { chmodSync(copy, 0o755); } catch { /* temp filesystems are usually executable */ }
-  return canRun(copy) ? copy : null;
+  let dir;
+  try {
+    dir = mkdtempSync(path.join(tmpdir(), 'jumpmath-esbuild-'));
+    tempCopies.add(dir);
+    const copy = path.join(dir, path.basename(bin));
+    copyFileSync(bin, copy);
+    try { chmodSync(copy, 0o755); } catch { /* may be unnecessary on Windows */ }
+    if (canRun(copy)) return copy;
+  } catch { /* try the next project-local candidate */ }
+  if (dir) {
+    try { rmSync(dir, { recursive: true, force: true }); tempCopies.delete(dir); } catch { /* retry at exit */ }
+  }
+  return null;
 }
 
 export function ensureEsbuild(expectedVersion) {
   const directCandidates = [
-    path.join(localModules, '@esbuild', 'linux-x64', 'bin', 'esbuild'),
+    path.join(localModules, '@esbuild', `${process.platform}-${process.arch}`, ...(process.platform === 'win32' ? ['esbuild.exe'] : ['bin', 'esbuild'])),
     path.join(localModules, 'esbuild', 'bin', 'esbuild'),
   ];
   for (const bin of directCandidates) {
@@ -74,7 +90,7 @@ export function ensureEsbuild(expectedVersion) {
   for (const bin of candidateBins()) {
     const runnable = runnableCopy(bin);
     if (!runnable) continue;
-    const version = spawnSync(runnable, ['--version'], { encoding: 'utf8' }).stdout.trim();
+    const version = (spawnSync(runnable, ['--version'], { encoding: 'utf8' }).stdout || '').trim();
     if (!expectedVersion || version === expectedVersion) matches.push({ version, bin: runnable, source: bin });
   }
   if (!matches.length) {
