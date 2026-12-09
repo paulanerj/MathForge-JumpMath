@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "status": "concept geometry only; not runtime terrain",
+  "coordinates": "world units, y increases downward; support center",
+  "carrier": {
+    "halfWidth": 60,
+    "halfDepth": 25,
+    "riderHeadClearance": 130,
+    "sideMargin": 18,
+    "verticalMargin": 10
+  },
+  "docks": {
+    "halfWidth": 60,
+    "halfHeight": 25
+  },
+  "fixtures": [
+    {
+      "id": "lift-shaft",
+      "family": "vertical-lift",
+      "track": {
+        "minX": 0,
+        "maxX": 0,
+        "minY": -660,
+        "maxY": 0
+      },
+      "stops": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": -330
+        },
+        {
+          "x": 0,
+          "y": -660
+        }
+      ],
+      "stations": [
+        {
+          "id": "entry",
+          "x": -180,
+          "y": 0,
+          "stop": 0
+        },
+        {
+          "id": "optional-side-station",
+          "x": 180,
+          "y": -330,
+          "stop": 1
+        },
+        {
+          "id": "exit",
+          "x": 180,
+          "y": -660,
+          "stop": 2
+        }
+      ],
+      "rule": "No answer platforms inside shaft. Side stations only."
+    },
+    {
+      "id": "ravine-ferry",
+      "family": "horizontal-ferry",
+      "track": {
+        "minX": -220,
+        "maxX": 220,
+        "minY": 0,
+        "maxY": 0
+      },
+      "stops": [
+        {
+          "x": -220,
+          "y": 0
+        },
+        {
+          "x": 220,
+          "y": 0
+        }
+      ],
+      "stations": [
+        {
+          "id": "entry",
+          "x": -400,
+          "y": 0,
+          "stop": 0
+        },
+        {
+          "id": "exit",
+          "x": 400,
+          "y": 0,
+          "stop": 1
+        }
+      ],
+      "rule": "Cross a genuine empty ravine; no fixed intermediate stepping stones."
+    },
+    {
+      "id": "orbital-chamber",
+      "family": "orbital-carrier",
+      "track": {
+        "minX": -150,
+        "maxX": 150,
+        "minY": -310,
+        "maxY": -10
+      },
+      "stops": [
+        {
+          "x": -150,
+          "y": -160
+        },
+        {
+          "x": 150,
+          "y": -160
+        }
+      ],
+      "stations": [
+        {
+          "id": "entry",
+          "x": -330,
+          "y": -160,
+          "stop": 0
+        },
+        {
+          "id": "exit",
+          "x": 330,
+          "y": -160,
+          "stop": 1
+        }
+      ],
+      "rule": "Reserve whole swept chamber; choose transfers at side docks."
+    },
+    {
+      "id": "crossing-chamber",
+      "family": "figure-eight-carrier",
+      "track": {
+        "minX": -210,
+        "maxX": 210,
+        "minY": -90,
+        "maxY": 90
+      },
+      "stops": [
+        {
+          "x": -210,
+          "y": 0
+        },
+        {
+          "x": 210,
+          "y": 0
+        }
+      ],
+      "stations": [
+        {
+          "id": "entry",
+          "x": -390,
+          "y": 0,
+          "stop": 0
+        },
+        {
+          "id": "exit",
+          "x": 390,
+          "y": 0,
+          "stop": 1
+        }
+      ],
+      "rule": "One carrier initially; central crossing is unoccupied by other supports."
+    }
+  ],
+  "staticAudit": [
+    {
+      "id": "lift-shaft",
+      "conservativeEnvelope": {
+        "minX": -78,
+        "maxX": 78,
+        "minY": -800,
+        "maxY": 35
+      },
+      "noFixedStationOverlap": true,
+      "dockCenterDistances": [
+        180,
+        180,
+        180
+      ],
+      "pass": true
+    },
+    {
+      "id": "ravine-ferry",
+      "conservativeEnvelope": {
+        "minX": -298,
+        "maxX": 298,
+        "minY": -140,
+        "maxY": 35
+      },
+      "noFixedStationOverlap": true,
+      "dockCenterDistances": [
+        180,
+        180
+      ],
+      "pass": true
+    },
+    {
+      "id": "orbital-chamber",
+      "conservativeEnvelope": {
+        "minX": -228,
+        "maxX": 228,
+        "minY": -450,
+        "maxY": 25
+      },
+      "noFixedStationOverlap": true,
+      "dockCenterDistances": [
+        180,
+        180
+      ],
+      "pass": true
+    },
+    {
+      "id": "crossing-chamber",
+      "conservativeEnvelope": {
+        "minX": -288,
+        "maxX": 288,
+        "minY": -230,
+        "maxY": 125
+      },
+      "noFixedStationOverlap": true,
+      "dockCenterDistances": [
+        180,
+        180
+      ],
+      "pass": true
+    }
+  ]
+}
