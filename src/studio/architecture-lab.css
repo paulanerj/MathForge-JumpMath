@@ -1,0 +1,12 @@
+.architecture-lab{height:100dvh;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));max-width:960px;margin:auto;background:#14262d;color:#e5ede8;font:14px system-ui,sans-serif;touch-action:pan-y}
+.architecture-lab header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.architecture-lab h1{font-size:18px;margin:0}.architecture-lab a{color:#b3dbc9;font-size:12px}
+.architecture-lab p{font-size:12px;color:#c6d6d0;margin:8px 0}
+.architecture-lab select,.architecture-lab button{min-height:40px;background:#253e43;color:#edf6ed;border:1px solid #78958e;border-radius:8px;padding:6px 12px;font:600 13px system-ui}
+.architecture-lab select{width:100%}.al-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.al-grid article{border:1px solid #536e72;border-radius:9px;overflow:hidden;background:#1b3139}
+.al-grid h2{margin:6px 8px;font-size:12px;font-weight:600}
+.al-grid canvas{display:block;width:100%;height:auto;max-width:none;max-height:none;aspect-ratio:300/165}
+.al-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.al-controls label{font-size:12px;min-width:0}.al-controls output{float:right;color:#d5eac9}.al-controls input[type=range]{display:block;width:100%;accent-color:#9dc5b3}
+.al-note{border-top:1px solid #536e72;padding-top:8px}
