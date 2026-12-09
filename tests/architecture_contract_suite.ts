@@ -53,7 +53,8 @@ const sourceFiles = walk(srcRoot);
 const sourceText = new Map(sourceFiles.map((file) => [file, readFileSync(file, 'utf8')]));
 
 function rel(file: string): string {
-  return path.relative(root, file);
+  // Contract identifiers are repository-relative POSIX paths on every host.
+  return path.relative(root, file).split(path.sep).join('/');
 }
 
 function jumpToRest(engine: GameEngine): void {
