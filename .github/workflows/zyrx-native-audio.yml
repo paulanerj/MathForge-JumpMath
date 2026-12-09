@@ -1,0 +1,33 @@
+name: ZYRX native audio qualification
+on:
+  push:
+    branches: ['qualification/zyrx-r3-audio-native']
+    paths: ['.github/workflows/zyrx-native-audio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/zyrx-browser" --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/zyrx-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - run: |
+          node_modules/.bin/vite --host 127.0.0.1 --port 3001 --strictPort > "$RUNNER_TEMP/zyrx-audio-vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:3001/ > /dev/null; then break; fi
+            sleep 1
+          done
+          ZYRX_PLAYWRIGHT_MODULE="$RUNNER_TEMP/zyrx-browser/node_modules/playwright/index.mjs" node scripts/zyrx-native-audio.mjs
