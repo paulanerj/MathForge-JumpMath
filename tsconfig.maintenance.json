@@ -21,6 +21,12 @@
     "src/math/MathChallengeEngine.ts",
     "src/math/MathModeRegistry.ts",
     "src/math/objectivePresentation.ts",
-    "src/engine/RowFramingDiagnostics.ts"
+    "src/engine/RowFramingDiagnostics.ts",
+    "src/math/OwnedMathRecord.ts",
+    "src/engine/LandingTransaction.ts",
+    "src/engine/PhysicalMotion.ts",
+    "src/engine/PlasmaSimulation.ts",
+    "src/engine/HostClock.ts",
+    "src/adventure/HazardPolicy.ts"
   ]
 }
