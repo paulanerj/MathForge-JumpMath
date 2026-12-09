@@ -70,7 +70,7 @@ for(const browserName of ['chromium','webkit']){
   await page.setViewportSize({width:844,height:390});await page.waitForTimeout(150);item.checks.push(await canvasCheck(page));await shot('safe-landscape');
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'Resume',exact:true}).click();
-  await answer(page,false);await waitText(page.locator('.tr-instruction'),/Choose the number/);
+  await answer(page,false);await waitText(page.locator('.tr-feedback'),/Try another number/);
   await page.locator('.tr-actions button').first().waitFor();
   await answer(page,true);await page.getByRole('button',{name:'Departure dock',exact:true}).waitFor();
   await page.getByRole('button',{name:'Departure dock',exact:true}).click();
