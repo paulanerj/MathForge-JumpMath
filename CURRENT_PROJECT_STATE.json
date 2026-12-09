@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "program": "JM-COM-MASTER-01",
+  "schemaVersion": 2,
+  "program": "ZYRX-MAINTENANCE-FREEZE-R1",
   "date": "2026-12-08",
   "reference": {
     "repository": "paulanerj/MathForge-JumpMath",
@@ -8,10 +8,10 @@
     "productionDeployment": "dpl_JBMizYErTiHTya5FGAVfxjn7MjZ1"
   },
   "preservedRemoteMain": "7ca5f3ae755feb060b52863bc5c2969126f99ce6",
-  "candidate": "JM-AUTO-13 The Gravity Adventure R1",
-  "status": "Isolated gravity adventure; build qualification pending; AUTO-12 owner-accepted checkpoint retained.",
+  "candidate": "ZYRX Frozen Product R1 — AUTO-16 maintenance",
+  "status": "Maintenance snapshot; qualification tied to exact deployment evidence; no production promotion or new feature authorization.",
   "historicalState": "project-state.json (September capture, not active authority)",
-  "report": "docs/JM_AUTO_13.md",
+  "report": "docs/ZYRX_FROZEN_PRODUCT_R1.md",
   "goldenManifest": "GOLDEN_MANIFEST.sha256",
   "promotionRequires": [
     "standard project-local test runner",
@@ -43,7 +43,21 @@
     "livingCharacter": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern",
     "characterIntelligence": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=6&connected=2&scene=lantern",
     "livingTerrain": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=7&connected=2&scene=lantern",
-    "gravityAdventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=8&connected=2&scene=lantern"
+    "gravityAdventure": "/?reviewMode=1&reviewUnlock=1&worldPreset=lattice&adventure=8&connected=2&scene=lantern",
+    "architectureLab": "/?reviewMode=1&architectureLab=1",
+    "gravityCourse": "/?reviewMode=1&gravityCourse=1&test=push",
+    "transportSafeRavine": "/?reviewMode=1&transport=1&level=ravine&profile=safe",
+    "transportSafeTower": "/?reviewMode=1&transport=1&level=tower&profile=safe",
+    "transportPressureRavine": "/?reviewMode=1&transport=1&level=ravine&profile=pressure",
+    "transportPressureTower": "/?reviewMode=1&transport=1&level=tower&profile=pressure",
+    "transportDirectRide": "/?reviewMode=1&transport=1&level=ravine&profile=pressure&start=ride"
   },
-  "parentCandidate": "8eea883d9ef54f53f7b74ae50eefaef984f90464"
+  "parentCandidate": "dcf8f4c791f72750a95c588f0949fcb174cf5e47",
+  "maintenanceReport": "docs/ZYRX_MAINTENANCE_R1.md",
+  "preMaintenance": {
+    "commit": "dcf8f4c791f72750a95c588f0949fcb174cf5e47",
+    "branch": "sot/zyrx-pre-maintenance-auto16-2026-12-08",
+    "deployment": "dpl_niC16mP6c4AYD5HPdrN5mmZbu4Vr"
+  },
+  "qualification": "Exact commit and preview evidence required; physical owner acceptance pending."
 }
