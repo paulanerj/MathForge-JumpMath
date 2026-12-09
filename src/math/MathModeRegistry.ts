@@ -54,8 +54,11 @@ export class MathModeRegistry {
     }
   }
 
-  registerMode(mode: MathModeDefinition<any, any>): void {
-    this.modes.set(mode.id, mode);
+  /** Register each mode with its own config/state contract. The dynamic string
+   * lookup is the single explicit type-erasure boundary: mode implementations
+   * still normalize their input as before. No implicit any escapes registration. */
+  registerMode<TConfig,TState>(mode: MathModeDefinition<TConfig,TState>): void {
+    this.modes.set(mode.id, mode as unknown as MathModeDefinition);
   }
 
   getMode(id: MathModeId): MathModeDefinition | undefined {
