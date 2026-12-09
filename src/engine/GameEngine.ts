@@ -1,7 +1,8 @@
+import {resetRecoveryPose} from './RecoveryPose';
+import {stepFlight} from './FlightStep';
 import {awardLanding,emitLandingImpact} from './LandingEffects';
 import {advanceHostClock} from './HostClock';
 import {resolveLandingMath,landingOperand} from './LandingTransaction';
-import {jumpArcPhase,linearFlight,bounceArc} from './PhysicalMotion';
 import {advancePlasma,plasmaContact,plasmaHeat} from './PlasmaSimulation';
 import {describeRowFraming} from './RowFramingDiagnostics';
 import type {EncounterProfile} from '../adventure/EncounterProfile';
@@ -747,17 +748,7 @@ export class GameEngine {
     z.currentRow = pose.row;
     z.val = pose.val;
     if(carrier&&this.adventure?.gravity)this.adventure.attachGravity(this,carrier);
-    z.jumping = false;
-    z.bouncing = false;
-    z.falling = false;
-    z.t = 0;
-    z.sx = 1;
-    z.sy = 1;
-    z.rot = 0;
-    z.mood = 'content';
-    z.trail = [];
-    z.targetAngle = undefined;
-    z.bark = undefined;
+    resetRecoveryPose(z);
     this.targetPlatform = null;
     this.travelPreview = null;
     this.state.combo = 0;
@@ -927,56 +918,9 @@ export class GameEngine {
       zyx.trail.forEach(t => { t.life -= dt * (this.state.flowState ? this.config.player.trailDecayFlow : this.config.player.trailDecayNormal); });
       zyx.trail = zyx.trail.filter(t => t.life > 0);
 
-      if (zyx.jumping) {
-        const flight=this.adventure?.world?this.adventure.flightProfile(this,true):{speed:this.config.jump.jumpSpeed,apex:this.config.jump.apexHeight};
-        zyx.t += dt * flight.speed;
-        const arcT=jumpArcPhase(zyx.t,this.config.jump.arcKeyframe1,this.config.jump.arcKeyframe2);
-        zyx.sy = 1 + Math.sin(arcT * Math.PI) * this.config.jump.squashY;
-        zyx.sx = 1 - Math.sin(arcT * Math.PI) * this.config.jump.stretchX;
-        if (zyx.t >= 1) {
-          zyx.t = 1;
-          zyx.x = zyx.target.x;
-          zyx.y = zyx.target.y;
-          if(this.checkGravityPlasma()||this.adventure?.contact(this))return;
-          zyx.jumping = false;
-          this.handleLanding();
-          logicalY = zyx.y;
-          zyx.sx = 1;
-          zyx.sy = 1;
-        } else {
-          const path=linearFlight(zyx.start,zyx.target,zyx.t);
-          zyx.x=path.x;logicalY=path.y;
-          zyx.y = logicalY - Math.sin(arcT * Math.PI) * flight.apex;
-          if(this.checkGravityPlasma()||this.adventure?.contact(this))return;
-        }
-      } else if (zyx.bouncing) {
-        const g = zyx as any;
-        if (g.bounceHold > 0) {
-          g.bounceHold--;
-          logicalY = zyx.start.y;
-        } else {
-          g.bounceT += dt / this.config.jump.bounceDuration;
-          if (g.bounceT >= 1) {
-            zyx.bouncing = false;
-            g.bounceT = 0;
-            zyx.x = zyx.target.x;
-            zyx.y = zyx.target.y;
-            zyx.sy = this.config.jump.bounceLandSy;
-            zyx.sx = this.config.jump.bounceLandSx;
-            zyx.rot = 0;
-            this.state.timeLeft = this.config.gameplay.turnTimeLimit;
-            logicalY = zyx.y;
-          } else {
-            const t = g.bounceT;
-            const ax=bounceArc(t),path=linearFlight(zyx.start,zyx.target,t);
-            zyx.x=path.x;logicalY=path.y;
-            zyx.y = logicalY - ax * this.config.jump.bounceApexHeight;
-            zyx.rot = Math.sin(t * Math.PI * 2) * this.config.jump.bounceRotAmplitude;
-            zyx.sy = 1 + ax * this.config.jump.bounceSquashY;
-            zyx.sx = 1 - ax * this.config.jump.bounceStretchX;
-          }
-        }
-      }
+      const motion=stepFlight(zyx,dt,this.config.jump,()=>this.adventure?.world?this.adventure.flightProfile(this,true):{speed:this.config.jump.jumpSpeed,apex:this.config.jump.apexHeight},()=>!!(this.checkGravityPlasma()||this.adventure?.contact(this)),()=>this.handleLanding(),()=>{this.state.timeLeft=this.config.gameplay.turnTimeLimit;});
+      if(motion.interrupted)return;
+      logicalY=motion.logicalY;
 
       const rawPv = this.state.schema.progressionVector;
       const mag = Math.hypot(rawPv.x, rawPv.y) || 1;
