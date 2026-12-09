@@ -66,5 +66,25 @@
     "deployment": "dpl_tdHsWASUrXuihM5RKxDDp5UUz8yz",
     "preview": "https://jumpmath-auto01-owner-preview-ghgm3q946-paulanerjs-projects.vercel.app/"
   },
-  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md"
+  "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md",
+  "maintenanceR3": {
+    "status": "Automated-qualified, clean registry audit, independent output parity and native audio API qualification; final browser endurance and physical-device gates separate",
+    "runtimeCommit": "0c765826887977e7dab9f508371287bebe2c7faa",
+    "checkpoint": "sot/zyrx-maintenance-r3-automated-2026-12-09",
+    "developmentBranch": "feature/zyrx-maintenance-r3",
+    "deployment": "dpl_2sP1rCg7W7jHrEo7hvgVGU6e6uye",
+    "preview": "https://jumpmath-auto01-owner-preview-5khqdlq2h-paulanerjs-projects.vercel.app/",
+    "evidence": "docs/ZYRX_MAINTENANCE_R3.md",
+    "nativeRun": 48323641215,
+    "nativeAudioRun": 48324021663,
+    "reproducibilityRun": 48324441911,
+    "distSha256": "a07e90a0ee2c578ce84522568e759865d7a550780ebabe95ddf16713c083182f",
+    "lockSha256": "7ec1132a863abdcbf4c44c3e5807a9303480304d3d1fe7e67309d746d7a97ea0",
+    "advisories": {
+      "before": 14,
+      "after": 0,
+      "production": 0
+    },
+    "scope": "Maintenance only; no new gameplay and no production promotion."
+  }
 }
