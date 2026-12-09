@@ -21,7 +21,7 @@ export function getTrackedFiles(rootDir = root) {
     ? readdirSync(tracesDir)
         .filter((f) => f.endsWith('.json'))
         .sort()
-        .map((f) => path.join('tests/characterization/golden_traces', f))
+        .map((f) => path.posix.join('tests/characterization/golden_traces', f))
     : [];
 
   return [...TRACKED_STATIC_FILES, ...traceFiles].sort();
