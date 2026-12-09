@@ -68,7 +68,7 @@
   },
   "qualificationEvidence": "docs/ZYRX_FREEZE_R1_EVIDENCE.md",
   "maintenanceR3": {
-    "status": "Automated-qualified, clean registry audit, independent output parity and native audio API qualification; final browser endurance and physical-device gates separate",
+    "status": "Automated-qualified preview; clean registry audit, byte-identical independent output, native audio PASS, Chromium endurance PASS; WebKit recovery interaction failed once and requires requalification; physical-device gates open.",
     "runtimeCommit": "0c765826887977e7dab9f508371287bebe2c7faa",
     "checkpoint": "sot/zyrx-maintenance-r3-automated-2026-12-09",
     "developmentBranch": "feature/zyrx-maintenance-r3",
@@ -85,6 +85,14 @@
       "after": 0,
       "production": 0
     },
-    "scope": "Maintenance only; no new gameplay and no production promotion."
+    "scope": "Maintenance only; no new gameplay and no production promotion.",
+    "nativeResults": {
+      "chromium": "PASS 30 real correct-jump/replay cycles, post-GC heap +185556 bytes, DOM nodes 147, listeners 190 unchanged",
+      "webkit": "FAIL lift recovery boarding locator timeout; zero page errors; endurance not reached",
+      "retryRun": 48324859922,
+      "retrySource": "5fbd42549bdce61a1ec1fff655382571696e77e2",
+      "nativeAudio": "PASS 5 explicit suspend/resume/disposal cycles per browser",
+      "reproducibility": "PASS exact 26 output files across Node 24 and Node 26"
+    }
   }
 }
