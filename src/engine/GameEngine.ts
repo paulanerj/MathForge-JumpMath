@@ -1,3 +1,4 @@
+import {VisibilityLifecycle} from './VisibilityLifecycle';
 import {resetRecoveryPose} from './RecoveryPose';
 import {stepFlight} from './FlightStep';
 import {awardLanding,emitLandingImpact} from './LandingEffects';
@@ -108,6 +109,8 @@ export class GameEngine {
     else this.audio.resume();
   };
 
+  private readonly visibility=new VisibilityLifecycle(this.onVisibilityChange);
+
   setCalibrationFrozen(frozen: boolean) {
     this.calibrationFrozen = frozen;
     this.clock.reset();
@@ -125,7 +128,7 @@ export class GameEngine {
       this.lastTime = performance.now();
       this.clock.reset();
       this.visibilityPaused = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-      if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', this.onVisibilityChange);
+      this.visibility.attach();
       this.animationFrameId = requestAnimationFrame(this.loop);
     }
   }
@@ -1139,7 +1142,7 @@ export class GameEngine {
     this.animationFrameId = null;
     this.clock.reset();
     this.renderer.dispose(this.ctx);
-    if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange',this.onVisibilityChange);
+    this.visibility.detach();
     unregisterCanvas(this.canvas);
     this.audio.dispose();
   }
