@@ -41,6 +41,11 @@ export interface EntityState {
   
   jumping: boolean;
   bouncing?: boolean;
+  /** Present after a wrong-answer bounce has been initialized. */
+  bounceHold?: number;
+  bounceT?: number;
+  prevX?: number;
+  prevY?: number;
   falling?: boolean;
   
   start: Vector2D;
