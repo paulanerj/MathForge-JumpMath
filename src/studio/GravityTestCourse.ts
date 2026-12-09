@@ -34,7 +34,22 @@ export interface GravityFixture {engine:GameEngine;startRow:number;startScore:nu
  * pursuit gap. Every subsequent frame uses the production gravity runtime. */
 export function createGravityFixture(canvas:HTMLCanvasElement,id:GravityTestId):GravityFixture{
  registerCanvas(canvas,500,800,2);
- const rng=new SeedableMathRng('owner-gravity-course-v1');
+ // Match the two normal initialization passes without constructing extra canvas engines.
+ let seed='owner-gravity-course-v1';
+ if(id!=='plasma'){
+  let found=false;
+  for(let i=0;i<32;i++){
+   const candidate='owner-gravity-course-v1:'+i,math=new MathChallengeEngine({rng:new SeedableMathRng(candidate)});
+   math.initializeSession(LEVEL_DATABASE[0],10);math.setRouteAware(true);
+   const rows=math.initializeSession(LEVEL_DATABASE[0],10).initialChallenges;
+   if(rows.some(r=>r.rowIdx>=3&&r.rowIdx<=7&&r.challenge.options.some((o,lane)=>{
+    const kind=terrainTrajectory({id:'r'+r.rowIdx+'_p'+lane,rowIdx:r.rowIdx}).kind;
+    return o.isCorrect&&(id==='edge'?kind==='vertical':kind!=='stable'&&kind!=='vertical');
+   }))){seed=candidate;found=true;break;}
+  }
+  if(!found){throw Error('No seeded test route');}
+ }
+ const rng=new SeedableMathRng(seed);
  const e=new GameEngine(canvas,LEVEL_DATABASE[0],undefined,new MathChallengeEngine({rng}),()=>.5);
  try{
  e.audio.setMuted(true);e.onLevelComplete=()=>{};e.enableAdventure('gravity');installPresentation(e,makePreset('lattice'));
