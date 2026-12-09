@@ -92,6 +92,34 @@ for(const browserName of ['chromium','webkit']){
   await page.goto(base+routes.gravity);await page.getByRole('button',{name:'Sound off'}).click();await page.getByRole('button',{name:'Sound on'}).click();
   await page.getByRole('button',{name:'Run',exact:true}).click();
   await waitText(page.locator('.gc-result'),/Caught|Plasma caught/,15000);await shot('gravity-result');item.checks.push('gravity run and audio toggle smoke');
+  // Real browser resource endurance: repeated React session reconstruction
+  // and actual correct selections. Chromium additionally exposes CDP heap
+  // and DOM counters; WebKit has no comparable CDP metric.
+  await page.goto(base+routes.safe);await page.locator('.tr-actions button').first().waitFor();
+  const cdp=browserName==='chromium'?await context.newCDPSession(page):null;
+  const samples=[];
+  const measure=async cycle=>{
+   const dom=await page.evaluate(()=>({elements:document.querySelectorAll('*').length,canvases:document.querySelectorAll('canvas').length}));
+   if(cdp){await cdp.send('HeapProfiler.collectGarbage');const heap=await cdp.send('Runtime.getHeapUsage');const counters=await cdp.send('Memory.getDOMCounters');samples.push({cycle,...dom,heapBytes:heap.usedSize,...counters});}
+   else samples.push({cycle,...dom});
+  };
+  for(let i=0;i<30;i++){
+   await answer(page,true);
+   await page.getByRole('button',{name:'Departure dock',exact:true}).waitFor({timeout:5000});
+   await page.getByRole('button',{name:'Replay',exact:true}).click();
+   await page.locator('.tr-actions button').first().waitFor({timeout:5000});
+   if([4,9,19,29].includes(i))await measure(i+1);
+  }
+  assert.ok(samples.every(s=>s.canvases===1));
+  assert.ok(Math.max(...samples.map(s=>s.elements))-Math.min(...samples.map(s=>s.elements))<=12,'DOM accumulation');
+  if(cdp){
+   const delta=samples.at(-1).heapBytes-samples[0].heapBytes;
+   assert.ok(delta<8*1024*1024,'post-GC heap growth >8 MiB');
+   assert.ok(samples.at(-1).jsEventListeners-samples[0].jsEventListeners<=30,'listener accumulation');
+   await cdp.detach();
+  }
+  item.endurance={cycles:30,samples,scope:'real correct jump + session replay; Chromium post-GC heap, DOM and listener counters; WebKit DOM only'};
+  item.checks.push('30 native session rebuilds');
   assert.deepEqual(errors,[]);item.status='PASS';
  }catch(error){item.status='FAIL';item.error=String(error);await shot('failure').catch(()=>{});}
  finally{item.errors=errors;report.push(item);await context.close();await browser.close();writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));}
