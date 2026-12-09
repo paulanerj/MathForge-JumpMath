@@ -21,7 +21,7 @@ export class TransportCamera{
   const p=s.position;const points=[p];
   if(!s.flight&&s.stage!=='ride'&&s.stage!=='board'&&s.stage!=='recover')for(const id of s.desired())points.push(s.positionOf(id));
   if(!s.flight&&s.stage==='board'&&s.carrier.dock==='entry')points.push(s.positionOf('carrier'));
-  if(s.stage==='ride'&&s.carrier.dock==='exit')for(const id of s.desired())points.push(s.positionOf(id));
+  if(s.stage==='ride'&&(s.carrier.dock==='exit'||s.profile==='pressure'&&s.carrier.untilExit<1.8))for(const id of s.desired())points.push(s.positionOf(id));
   if(s.stage==='recover'&&s.carrier.dock==='exit')points.push(s.positionOf('carrier'));
   if(s.flight)points.push(s.positionOf(s.flight.to));
   const lo=Math.min(...points.map(p=>p.x)),hi=Math.max(...points.map(p=>p.x));
