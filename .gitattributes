@@ -1,0 +1,6 @@
+# Cryptographic authorities must retain the exact committed bytes.
+# Do not normalize their line endings on Windows or regenerate hashes.
+GOLDEN_MANIFEST.sha256 -text
+tests/characterization/*.json -text
+tests/characterization/golden_traces/*.json -text
+bun.lock -text
