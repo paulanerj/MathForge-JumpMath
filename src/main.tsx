@@ -6,6 +6,8 @@ const studio = new URLSearchParams(window.location.search).get('levelStudio') ==
 const composer = new URLSearchParams(window.location.search).get('composer') === '1';
 const root=createRoot(document.getElementById('root')!);
 async function boot(){
+ const route=new URLSearchParams(window.location.search);
+ if(route.get('reviewMode')==='1'&&route.get('gravityCourse')==='1'){const {default:GravityTestCourseView}=await import('./studio/GravityTestCourseView');root.render(<GravityTestCourseView/>);return;}
  if(composer){const {default:WorldComposer}=await import('./composer/WorldComposer');root.render(<WorldComposer />);return;}
  if(studio){const {default:LevelStudio}=await import('./studio/LevelStudio');root.render(<LevelStudio />);return;}
  const q=new URLSearchParams(window.location.search),id=q.get('scene');
