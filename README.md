@@ -1,58 +1,33 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# ZYRX / JumpMath: Path of the Numerix
 
-# JumpMath: Path of the Numerix
+Educational mathematical platform adventure. Solve arithmetic by choosing platforms, build fluency and navigate a living geometric world.
 
-**Educational interstellar arcade.** Solve arithmetic under time pressure, jump between platforms, build combos, and outrun the Plasma Wave.
+## Current authority
 
-## What's New (10× Upgrade)
+Read [Frozen Product Definition R1](docs/ZYRX_FROZEN_PRODUCT_R1.md), [maintenance report](docs/ZYRX_MAINTENANCE_R1.md) and [CURRENT_PROJECT_STATE.json](CURRENT_PROJECT_STATE.json). The preserved AUTO-16 checkpoint is the rollback authority; the maintenance preview is separate from production. Mathematical Universe concepts are not part of this runtime.
 
-- **Full Campaign** — 4 sectors, 17 levels of escalating difficulty
-- **4 Math Modes** — Sum To · Skip Count · Multiply · Difference
-- **Progression System** — Unlock sectors, persistent high scores & stats via localStorage
-- **Polished UI** — Title screen, campaign select, custom mission builder, level-clear stats
-- **Touch-friendly** — Proper mobile input handling
-- **Better feedback** — Score / combo / correct counts on every level clear
+The main campaign contains 30 level schemas across six realms. It uses SUM_TO, SKIP_COUNT, MULTIPLY and DIFFERENCE. Experimental terrain/gravity and isolated transportation review routes are explicitly distinguished in the product definition. No production promotion is implied.
 
-## Run Locally
+## Reproduce
 
-**Prerequisites:** Node.js 18+
+The repository has a tracked Bun lockfile. Use the matching toolchain (Vercel Node 26.x at freeze audit), not an unpinned npm install.
 
-```bash
-npm install
+```sh
+bun install --frozen-lockfile
 npm run dev
 ```
 
-Open http://localhost:3000
+Open http://localhost:3000. Review URL paths are documented in the frozen product definition. To qualify an exact checkout:
 
-## How to Play
+```sh
+npm run lint
+npm test
+npm run test:behavioral-freeze
+npm run build
+```
 
-1. Choose **Campaign** and start from *The Foundation*
-2. Tap the correct platform number before the timer or Plasma Wave catches you
-3. Build combos for flow state and higher scores
-4. Clear sectors to unlock deeper space
-
-## Math Modes
-
-| Mode | Description |
-|------|-------------|
-| **SUM_TO** | Given A + ? = Target, find the complement |
-| **SKIP_COUNT** | Continue the arithmetic sequence (±step) |
-| **MULTIPLY** | Compute products from times tables |
-| **DIFFERENCE** | Solve A − ? = B for the missing subtrahend |
+Do not regenerate golden traces to suppress regressions. Tests are local project scripts, not proof of physical-device acceptance. See the maintenance report for limitations.
 
 ## Architecture
 
-- **React** shell for menus, progression, and overlays
-- **HTML5 Canvas** engine (`GameEngine`, `Renderer`, `MorticianAPI`, …) for high-performance gameplay
-- **Decoupled math layer** (`src/math/`) — presentation-ignorant challenge generation with intentional distractors
-
-## Scripts
-
-```bash
-npm run dev      # Vite dev server
-npm run build    # Production build
-npm run lint     # Type-check
-npm test         # Math + config regression suites
-```
+React shell, Canvas rendering, shared mathematical challenge engine, fixed simulation clock and shared hit geometry. Main GameEngine owns campaign gameplay. The transport review uses a separate graph-based session with shared math engine and no campaign writes. Keep the product scope frozen until the owner authorizes a new direction.
