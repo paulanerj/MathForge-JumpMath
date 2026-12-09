@@ -24,7 +24,7 @@
     "jsdom": "^30.1.1",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
-    "vite": "^6.2.0"
+    "vite": "6.4.6"
   },
   "description": "JumpMath: Path of the Numerix — educational interstellar math arcade",
   "overrides": {
