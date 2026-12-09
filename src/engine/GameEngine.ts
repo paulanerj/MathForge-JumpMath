@@ -522,8 +522,8 @@ export class GameEngine {
     this.state.zyx.start = { x: this.state.zyx.x, y: this.state.zyx.y };
     this.state.zyx.target = { x: platform.x, y: platform.y };
     this.state.zyx.t = 0;
-    (this.state.zyx as any).prevX = this.state.zyx.x;
-    (this.state.zyx as any).prevY = this.state.zyx.y;
+    this.state.zyx.prevX = this.state.zyx.x;
+    this.state.zyx.prevY = this.state.zyx.y;
     this.revealCommittedNextStep(platform);
     telemetry.recordEvent('PLAYER', 'player_jump_started', {
       rowIdx: platform.rowIdx,
@@ -1082,7 +1082,7 @@ export class GameEngine {
       this.state.flowState = false;
       this.audio.notifyWrong();
       this.audio.play('math.nonresolve', { momentum: this.audio.getMomentum() });
-      const g = this.state.zyx as any;
+      const g = this.state.zyx;
       g.bouncing = true;
       g.bounceT = 0;
       g.bounceHold = this.config.jump.bounceHoldFrames;
