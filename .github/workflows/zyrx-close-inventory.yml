@@ -1,0 +1,45 @@
+name: ZYRX closure inventory
+on:
+  push:
+    branches: ['qualification/zyrx-close-inventory']
+    paths: ['.github/workflows/zyrx-close-inventory.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - name: Strict and provenance inventory
+        run: |
+          mkdir -p artifacts
+          node node_modules/typescript/bin/tsc -p tsconfig.maintenance.json
+          set +e
+          node node_modules/typescript/bin/tsc --noEmit --strict --pretty false > artifacts/full-strict.txt 2>&1
+          rc=$?
+          set -e
+          echo "FULL_STRICT_EXIT=$rc"
+          echo "FULL_STRICT_LINES=$(wc -l < artifacts/full-strict.txt)"
+          node --input-type=module -e 'import fs from "node:fs";const lines=fs.readFileSync("artifacts/full-strict.txt","utf8").split("\\n");const counts={};for(const l of lines){const m=l.match(/^(.+?)\\(\\d+,\\d+\\): error (TS\\d+)/);if(m){const k=m[1]+" "+m[2];counts[k]=(counts[k]||0)+1;}} console.log("STRICT_COUNTS "+JSON.stringify(counts));'
+          head -n 20 artifacts/full-strict.txt
+          node scripts/zyrx-license-evidence.mjs
+          git ls-files | grep -Ei '\\.(woff2?|ttf|otf|mp3|m4a|wav|ogg|mp4|png|jpg|jpeg|webp|svg|gif)$' > artifacts/tracked-media.txt || true
+          cat artifacts/tracked-media.txt
+          git grep -n -E 'https?://' -- src index.html > artifacts/external-urls.txt || true
+          head -n 40 artifacts/external-urls.txt
+          npm run build
+          node scripts/zyrx-build-evidence.mjs --full | tee artifacts/build.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zyrx-close-inventory
+          path: artifacts/
